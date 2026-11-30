@@ -89,6 +89,7 @@ The agreed design adds state beyond these two stores: where you left off, dates 
 | "Done for today" only on today's date; "Day reviewed" on any other | The words should match the day you are actually looking at |
 | Cleanup results never invent numbers | Backed-up, deleted, and still-queued counts are reported separately. If a deletion was interrupted, the app checks what actually happened before offering anything else, and never offers a blind retry |
 | At the largest text sizes, the layout rearranges instead of shrinking | Mode choices stack, the grid gets fewer columns, and the calendar becomes a full-height sheet |
+| Diagnostics stay on the phone, and add detail only when something fails | Problems can be understood without collecting anyone's data, and TestFlight behaves exactly like the shipped app |
 | A calendar instead of a catch-up list | You can visit any day, in any order, without a backlog counting against you |
 | Reminders are individual dated notifications | A repeating notification cannot skip the one day you already finished |
 | iPhone first | A Mac version can reuse the same core logic later |
@@ -97,7 +98,13 @@ The agreed design adds state beyond these two stores: where you left off, dates 
 
 ## Privacy
 
-The app has no server, no account, and no analytics, and it collects no data. Your photos only go where you send them: when you clean up, you choose where the exported batches are saved, such as a folder in Files or an attached drive. Finding groups of similar photos happens on your device.
+The app has no server, no account, and no analytics service. **Nothing leaves your phone unless you send it.**
+
+- Your photos only go where you send them: when you clean up, you choose where the exported batches are saved, such as a folder in Files or an attached drive
+- Finding groups of similar photos happens on your device
+- The app keeps a diagnostics log on your phone, with counts and outcomes only, never photos, file names, or locations. You can preview it, share it if you choose, or delete it, in Settings → About & privacy → Diagnostics
+
+How diagnostics work, including the extra detail recorded only when something fails, is in [docs/telemetry.md](docs/telemetry.md).
 
 ---
 
@@ -129,7 +136,7 @@ Tests come in four layers:
 - **UI:** screen flows, accessibility audits, and the largest text sizes
 - **Manual:** checks on a real device that cannot be automated honestly, such as VoiceOver and real iCloud deletion
 
-The fakes and an injectable clock ([#55](../../issues/55)) let the hardest rules be tested first: limited photo access, an export that stops halfway, a deletion whose outcome is unknown, and January 1. The details are in [docs/testing.md](docs/testing.md), and the end-to-end scenarios, each tagged with its layer, are tracked in [#54](../../issues/54).
+The fakes and an injectable clock ([#55](../../issues/55)) let the hardest rules be tested first: limited photo access, an export that stops halfway, a deletion whose outcome is unknown, and January 1. The details are in [docs/testing.md](docs/testing.md), telemetry is covered in [docs/telemetry.md](docs/telemetry.md), and the end-to-end scenarios, each tagged with its layer, are tracked in [#54](../../issues/54).
 
 ---
 
