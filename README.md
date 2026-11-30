@@ -118,6 +118,21 @@ Still open: keeping or discarding a selection when you change date or mode, wher
 
 ---
 
+## How we test
+
+This app is built **test-first**. Every checklist in an issue becomes a failing test before any code is written for it, and an issue is done when its tests pass. Issues that work this way carry the `test-first` label.
+
+Tests come in four layers:
+
+- **Domain:** pure Swift rules, such as dates, review status, the "New" marker, bulk Undo, and cleanup counts. Fast, and written first
+- **Boundary:** code that talks to Photos, iCloud, or files, tested against fakes that can be told to fail
+- **UI:** screen flows, accessibility audits, and the largest text sizes
+- **Manual:** checks on a real device that cannot be automated honestly, such as VoiceOver and real iCloud deletion
+
+The fakes and an injectable clock ([#55](../../issues/55)) let the hardest rules be tested first: limited photo access, an export that stops halfway, a deletion whose outcome is unknown, and January 1. The details are in [docs/testing.md](docs/testing.md), and the end-to-end scenarios, each tagged with its layer, are tracked in [#54](../../issues/54).
+
+---
+
 ## Follow along
 
 The work is tracked in this repo, one milestone per episode of the series:
