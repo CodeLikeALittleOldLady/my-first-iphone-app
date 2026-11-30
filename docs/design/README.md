@@ -1,11 +1,13 @@
-# Design package — revision 2
+# ApplePhotoCleanup design package — revision 3
 
-Read [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md). This full replacement package contains ten current concept boards. Copy this docs/design folder into the repository, replacing revision 1.
+Full replacement for prior packages. Copy this docs/design folder into the repository. No application code or repository mutations were performed here.
 
-Written decisions override generated illustrative text and counts. Board 04 shows the backup-required branch; backup bypass is separately specified in the handoff. Use the canonical main-screen toggle despite styling drift in later boards. No application code or repository issues were modified here.
+Read in order:
+1. [DECISIONS-v3.md](DECISIONS-v3.md) — latest agreed decisions and remaining questions.
+2. [DESIGN-HANDOFF.md](DESIGN-HANDOFF.md) — consolidated foundation and all 15 boards.
+3. [ACCESSIBILITY-ACCEPTANCE.md](ACCESSIBILITY-ACCEPTANCE.md) — testable criteria.
+4. [E2E-WALKTHROUGH.md](E2E-WALKTHROUGH.md) — scenarios including cancellation and return.
+5. [USABILITY-ACCESSIBILITY-REVIEW.md](USABILITY-ACCESSIBILITY-REVIEW.md) — original review and Apple sources; resolved recommendations are superseded by v3.
+6. [LOVELACE-PROMPT.md](LOVELACE-PROMPT.md) — backlog handoff request.
 
-See [CHANGES-v2.md](CHANGES-v2.md) and [LOVELACE-PROMPT.md](LOVELACE-PROMPT.md).
-
-## Design review supplement
-
-Read [USABILITY-ACCESSIBILITY-REVIEW.md](USABILITY-ACCESSIBILITY-REVIEW.md) for usability findings, accessibility work, Apple guidance and the next-session agenda. Findings are recommendations unless already agreed in DESIGN-HANDOFF.md.
+Written decisions override generated copy/count accidents. Latest result board is 12; superseded duplicate-Done board excluded. Large-text reflow is an approved adaptive exception to the standard toggle layout, not a replacement at ordinary text sizes.

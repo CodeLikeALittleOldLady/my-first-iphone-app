@@ -1,6 +1,8 @@
 # ApplePhotoCleanup — design handoff
 
-Revision 2 — 2026-11-24. Supersedes the first handoff. Prepared for Alison and Lovelace. Design only; no application code or repository issues were changed.
+Revision 3 — 2026-11-29. Supersedes revisions 1 and 2. Prepared for Alison and Lovelace. Design only; no application code or repository issues were changed.
+
+Read [DECISIONS-v3.md](DECISIONS-v3.md), [ACCESSIBILITY-ACCEPTANCE.md](ACCESSIBILITY-ACCEPTANCE.md) and [E2E-WALKTHROUGH.md](E2E-WALKTHROUGH.md) for the latest agreed behavior. These replace unresolved items in the earlier review where explicitly decided.
 
 ## How to use this package
 
@@ -82,7 +84,7 @@ Destination options discussed: chosen Files location or attached external drive;
 - Turning protection OFF requires confirmation: Allow deletion without a backup? / Flagged photos can be deleted without saving a copy first. Actions: Keep backup required / Allow without backup.
 - With protection OFF, cleanup offers Back up and delete OR Delete without backup. The no-backup route warns with the exact selected-photo count before Apple's system confirmation. Changing the setting alone never deletes anything.
 - Backup remains optional on this deliberately enabled route. Do not retain absolute mandatory-backup claims in README, onboarding, issues, or cleanup copy. Existing onboarding backup wording describes the default and should be reconciled accordingly.
-- Existing batch board illustrates the protected path only. A no-backup cleanup confirmation screen has not yet been drawn; do not pretend the protected-path image covers both branches.
+- Existing batch board illustrates the protected path only. The no-backup flow is now board 11; board 04 still depicts only the protected path.
 
 ## Individual viewer — agreed in revision 2
 
@@ -130,11 +132,11 @@ Use the earlier compact main-screen Review / Cleanup Queue segmented control as 
 
 ## Open design and feasibility work — not settled
 
-- Bulk Undo lifetime and behavior after navigation, partial-success handling, and mixed already-flagged selections need detail. Do not undo pre-existing flags. Specify selection behavior when switching date or mode.
+- Bulk Undo is durable, untimed and survives browsing/relaunch until next flag change (see revision 3). Partial-success/conflict handling and selection navigation still need detail.
 - Validate queue/album capabilities under limited access and exact supported access-management route. Decide manual completion under limited access; the agreed rule prohibits automatic completion from incomplete results, but does not yet settle manual completion.
-- Newly arriving photos on already-reviewed dates still need a rule. Annual rollover behavior itself is settled below.
+- New-photo behavior is settled in revision 3: completion retained; marker cleared on entering additions; subsequent arrivals get New again.
 - Precise export verification, temporary storage requirements, resumability and background/foreground constraints; supported original resources (e.g. Live Photos and burst members) and metadata preservation. These require engineering investigation, not claims inferred from concept art.
-- Accessibility: dynamic text, contrast, touch targets, non-color status cues, VoiceOver labels/order and reduced motion need specification and review.
+- Agreed accessibility criteria are in ACCESSIBILITY-ACCEPTANCE.md; implementation validation remains outstanding.
 
 ## README/backlog reconciliation
 
@@ -234,3 +236,33 @@ Limited/denied access and refresh; permission-management capability requires eng
 ## Design review supplement
 
 See [USABILITY-ACCESSIBILITY-REVIEW.md](USABILITY-ACCESSIBILITY-REVIEW.md). It supplements this handoff with findings and recommendations; it does not override agreed behavior without an explicit subsequent decision.
+
+### 11-no-backup-warning.png
+
+Agreed no-backup choice and warning, followed by actual system confirmation.
+
+![11-no-backup-warning.png](screens/11-no-backup-warning.png)
+
+### 12-cleanup-results.png
+
+Final results: Back to queue replaces duplicate Done actions.
+
+![12-cleanup-results.png](screens/12-cleanup-results.png)
+
+### 13-cleanup-recovery.png
+
+Destination failure, unverified backup and uncertain deletion reconciliation.
+
+![13-cleanup-recovery.png](screens/13-cleanup-recovery.png)
+
+### 14-status-unconfirmed.png
+
+Recoverable end to checking state; no blind deletion retry.
+
+![14-status-unconfirmed.png](screens/14-status-unconfirmed.png)
+
+### 15-large-text.png
+
+Approved reflow direction; upper main-screen controls scroll with content. Validate actual dimensions in app.
+
+![15-large-text.png](screens/15-large-text.png)
