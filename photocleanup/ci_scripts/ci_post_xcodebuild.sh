@@ -58,6 +58,19 @@ upload_coverage() {
   #    (xcresultparser's -t filter does not apply to Cobertura output.)
   xcresultparser --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml" || { stage_failed "converting the result bundle"; return 1; }
 
+  # 3b. Make the file paths repo-relative. xcresultparser writes absolute paths
+  #     on the Xcode Cloud machine (/Volumes/workspace/repository/photocleanup/...),
+  #     which match no file in the repository, so Codecov rejected the report.
+  #     Stripping the checkout prefix here leaves paths like
+  #     photocleanup/photocleanup/UI/ContentView.swift. The default is the
+  #     prefix seen in a real report; CI_PRIMARY_REPOSITORY_PATH is used when set.
+  REPO_ROOT="${CI_PRIMARY_REPOSITORY_PATH:-/Volumes/workspace/repository}"
+  sed "s#${REPO_ROOT}/##g" "$WORK_DIR/coverage.xml" > "$WORK_DIR/coverage-relative.xml" || { stage_failed "making coverage paths repo-relative"; return 1; }
+  # If any file name is still absolute, the rewrite did not match. Say so, so the log shows why.
+  if grep -q 'filename="/' "$WORK_DIR/coverage-relative.xml"; then
+    echo "Coverage upload: warning, absolute paths remain after the rewrite."
+  fi
+
   # 4. Download the Codecov CLI.
   curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov || { stage_failed "downloading the Codecov CLI"; return 1; }
   chmod +x "$WORK_DIR/codecov" || { stage_failed "making the Codecov CLI executable"; return 1; }
@@ -79,7 +92,7 @@ upload_coverage() {
     --sha "$CI_COMMIT" \
     --branch "$BRANCH" \
     $PR_ARGS \
-    --file "$WORK_DIR/coverage.xml" \
+    --file "$WORK_DIR/coverage-relative.xml" \
     --disable-search || { stage_failed "uploading to Codecov"; return 1; }
 }
 
