@@ -97,7 +97,9 @@ The project file is `project.xcproj` and not the familiar `project.pbxproj`. Thi
 
 ### 8. A stray Xcode Cloud file appeared
 
-After adding the test targets, git showed a new untracked folder, `xcodeproj/xcshareddata/xcodecloud/`, holding one `manifest.json` (a project ID and the app target's ID). The first guess was build schemes, which was wrong. It turned out to be a side effect of trying out Xcode Cloud, Apple's hosted build service. Not part of the plan for this episode, so it was left out of the commit. If Xcode Cloud is turned on later, Xcode will recreate the file.
+After adding the test targets, git showed a new untracked folder, `xcodeproj/xcshareddata/xcodecloud/`, holding one `manifest.json` (a project ID and the app target's ID). The first guess was build schemes, which was wrong. It turned out to be a side effect of trying out Xcode Cloud, Apple's hosted build service. Not part of the plan for this episode, so it was left out of the commit.
+
+Correction: the next sentence here used to say "if Xcode Cloud is turned on later". It was already on. After PR #66 merged, Xcode Cloud ran its Default workflow on `dev` and emailed a passing "Build - iOS" result. The file is a trace of a workflow that really exists, not a leftover from a trial. That build ran from a checkout without `manifest.json` and still succeeded, so the build does not depend on the file being committed. Whether to commit it is still undecided. Lesson: an untracked file you do not understand may be evidence of something that is already running.
 
 ### 9. Empty folders do not exist as far as git is concerned
 
@@ -114,9 +116,10 @@ Before and after: before, the review log could only live on one phone. After, it
 **Signing hiccups.**
 
 - The first call to add the entitlement returned success and left an empty entitlements file, with no `CODE_SIGN_ENTITLEMENTS` setting in the project. Nothing flagged it. It was only found by reading the file on disk. The retry worked: the file held the key and the project pointed at it. We do not know why the first attempt did nothing. A closed window is one possibility, but that is a guess. The lesson is to check the file, not the tool's answer.
-- The tool also wrote an empty `com.apple.developer.icloud-container-identifiers` array. That key is the container list for CloudKit and iCloud Documents. Empty means no containers, so it grants nothing, and it appears to be what Xcode writes when only key-value storage is ticked. It was kept on purpose.
+- The tool also wrote an empty `com.apple.developer.icloud-container-identifiers` array. That key is the container list for CloudKit and iCloud Documents. Empty means no containers, so it grants nothing, and we expect it is what Xcode writes when only key-value storage is ticked. We have not confirmed that. It was kept on purpose.
 - The Xcode Cloud `manifest.json` from hiccup 8 reappeared and was left out of the commit again.
 - Simulator builds do not prove signing. The build and all four tests pass, but a simulator build signs with "Sign to Run Locally" and keeps capability entitlements out of the real signature. The resolved value is visible in `Entitlements-Simulated.plist` (`M6R5CX69V6.net.sailawaystudios.photocleanup`). Whether the team can register the iCloud capability on the App ID is not known yet. That check happens with the first device build in #10.
+- Xcode Cloud's build is not a signing check either. Its log shows `-destination generic/platform=iOS` (a real device target) with `Using codesigning identity override: -`, so every step signed ad hoc with "Sign to Run Locally" and no provisioning profile was requested. A green "Build - iOS" proves the app compiles for a phone, not that signing works. I first guessed the cloud build might be a stronger signing test, and the log showed otherwise.
 
 ---
 
