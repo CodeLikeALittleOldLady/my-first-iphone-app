@@ -83,17 +83,26 @@ upload_coverage() {
     PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
   fi
 
-  # 6. Upload. Slug, commit and branch are passed explicitly because the source
-  #    checkout may not be present on the machine that ran the tests.
-  "$WORK_DIR/codecov" upload-process \
-    --token "$CODECOV_TOKEN" \
-    --git-service github \
-    --slug "$CODECOV_SLUG" \
-    --sha "$CI_COMMIT" \
-    --branch "$BRANCH" \
-    $PR_ARGS \
-    --file "$WORK_DIR/coverage-relative.xml" \
-    --disable-search || { stage_failed "uploading to Codecov"; return 1; }
+  # 6. Upload from the repository root. The CLI sends Codecov a list of the files
+  #    it can see, and Codecov matches the report's file names against that list.
+  #    Run from ci_scripts/, the first two real uploads listed only this script,
+  #    and both were rejected as unusable. Run from the root, the list should hold
+  #    the repo's files, such as photocleanup/photocleanup/UI/ContentView.swift.
+  #    Slug, commit and branch are passed explicitly, so nothing is read from Git.
+  (
+    cd "$REPO_ROOT" || exit 1
+    # Log what the CLI will see, so a rejected upload can be diagnosed from the log.
+    echo "Coverage upload: running from $(pwd), $(find . -type f -not -path './.git/*' | wc -l | tr -d ' ') files visible."
+    "$WORK_DIR/codecov" upload-process \
+      --token "$CODECOV_TOKEN" \
+      --git-service github \
+      --slug "$CODECOV_SLUG" \
+      --sha "$CI_COMMIT" \
+      --branch "$BRANCH" \
+      $PR_ARGS \
+      --file "$WORK_DIR/coverage-relative.xml" \
+      --disable-search
+  ) || { stage_failed "uploading to Codecov"; return 1; }
 }
 
 # Reporting is optional: whatever failed, the test result stands.
