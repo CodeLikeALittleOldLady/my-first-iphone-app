@@ -12,9 +12,10 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 |---|---|
 | #8 Bundle ID | Decided: `net.sailawaystudios.photocleanup` |
 | #8 Display name | Working name "Another Look", subtitle "Your photos, day by day." Not yet reserved in App Store Connect |
-| #9 Project created | Done, on branch `feat/create-xcode-project` (local, not pushed) |
+| #9 Project created | Done, merged into `dev` in PR #66 |
 | #9 Structure | `UI/` folder committed. `Domain/` and `Boundary/` are planned, and will be tracked once they hold a file. Three test targets. All placeholder tests pass |
 | #9 Display name set in project | Done: "Another Look" |
+| #9 iCloud key-value capability | Entitlement added in PR #67, open for review. Permission only: nothing is stored or synced yet. Whether signing accepts it is not known until #10 |
 | #10 Run on device | Not started. Signing says the team has no registered devices |
 
 ---
@@ -99,7 +100,7 @@ The project file is `project.xcproj` and not the familiar `project.pbxproj`. Thi
 
 After adding the test targets, git showed a new untracked folder, `xcodeproj/xcshareddata/xcodecloud/`, holding one `manifest.json` (a project ID and the app target's ID). The first guess was build schemes, which was wrong. It turned out to be a side effect of trying out Xcode Cloud, Apple's hosted build service. Not part of the plan for this episode, so it was left out of the commit.
 
-Correction: the next sentence here used to say "if Xcode Cloud is turned on later". It was already on. After PR #66 merged, Xcode Cloud ran its Default workflow on `dev` and emailed a passing "Build - iOS" result. The file is a trace of a workflow that really exists, not a leftover from a trial. That build ran from a checkout without `manifest.json` and still succeeded, so the build does not depend on the file being committed. Whether to commit it is still undecided. Lesson: an untracked file you do not understand may be evidence of something that is already running.
+Correction: the next sentence here used to say "if Xcode Cloud is turned on later". It was already on. After PR #66 merged, Xcode Cloud ran its Default workflow on `dev` and emailed a passing "Build - iOS" result. The file is a trace of a workflow that really exists, not a leftover from a trial. That build ran from a checkout without `manifest.json` and still succeeded, so the build does not depend on the file being committed. Decision: leave it uncommitted. If Xcode Cloud ever needs it in the repo, a build failure will say so. Lesson: an untracked file you do not understand may be evidence of something that is already running.
 
 ### 9. Empty folders do not exist as far as git is concerned
 
@@ -111,7 +112,9 @@ Correction: the next sentence here used to say "if Xcode Cloud is turned on late
 
 **Why this app needs it.** The review log answers "which days have I finished?" It is one entry per year, holding the set of finished month-days (`"reviewed-2027": ["01-01", "01-02", ...]`). It is keyed by year because November 21 next year needs a fresh look. It is small, it must follow the person across devices, and it must not need a server. That is exactly what the key-value store is for. The photos themselves stay in the Photos library, and the flags stay in the Cleanup Queue album.
 
-Before and after: before, the review log could only live on one phone. After, it syncs through Apple, and the app still has no server and no account.
+Nothing is stored or synced yet. The app still only shows "Hello, world!" and makes no `NSUbiquitousKeyValueStore` calls. The entitlement only grants the permission. Writing the review log, and testing that it syncs, is Episode 4 work.
+
+Before and after: before, the app had no permission to use the store, so a synced review log was impossible. After, the permission is signed in, and the app can use the store once the review log is written, with still no server and no account.
 
 **Signing hiccups.**
 
@@ -134,9 +137,10 @@ Before and after: before, the review log could only live on one phone. After, it
 
 ## Evidence
 
-- Branch: `feat/create-xcode-project`
-- Commits: `0e28fbf` (project), `700414b` (UI folder and test targets)
-- Tests: all placeholder tests pass in Xcode (Cmd+U). They prove the layers are wired up, not any behavior.
+- Project: branch `feat/create-xcode-project`, merged into `dev` as PR #66 (merge commit `118884a`). Commits `0e28fbf` (project) and `700414b` (UI folder and test targets)
+- iCloud capability: branch `feat/icloud-key-value`, PR #67 (open). Commit `b5d3e83` adds the entitlement and the notes. A later commit corrects hiccup 8 and updates this section
+- Tests: all four placeholder tests pass, in Xcode and again on the capability branch. They prove the layers are wired up, not any behavior.
+- Builds: Xcode Cloud built `dev` after #66 and passed. It signs ad hoc, so it is not a signing check.
 
 ---
 
