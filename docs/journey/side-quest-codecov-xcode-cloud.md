@@ -2,7 +2,7 @@
 
 Raw notes kept while building, to support a side quest article. Written as things happened, so the order is the order of events. Nothing here is polished, and corrections are marked as corrections. Issues: #69 (the side quest), #71 (cleanup), #68 (the main path, GitHub Actions).
 
-Started 2026-12-01. State when these notes were written: coverage from Xcode Cloud reaches Codecov, with a workaround. Open pull requests: #76 (a comment fix) and #78 (upload from one simulator only).
+Started 2026-12-01. State when these notes were last updated: coverage from Xcode Cloud reaches Codecov, with a workaround, and Codecov lists the repo as active. Pull requests #72 to #76 and #78 are merged, including the upload from one simulator only.
 
 ---
 
@@ -107,6 +107,22 @@ I said Codecov would show the two app files at 6 of 6 lines, because uploads fro
 
 I told the issue that the workflow now tested on one simulator. The Codecov pages said otherwise: 8, 4 and 4 uploads for three commits. The Build 4 log I read showed one device, which was one of four. PR #78 uploads from one device only, chosen by `CI_TEST_DESTINATION_DEVICE_TYPE`. If that value is not what we expect, nothing uploads for that commit, so the device type is always logged.
 
+### 10. Uploads were accepted, but Codecov listed the repo as "Deactivated"
+
+After the upload worked, the org's repo list in Codecov showed `my-first-iphone-app` as "Deactivated" in the Tracked lines column, though the repo page showed `dev` at 100.00% with a recent update. Other repos showed their line counts. The repo is public, so I first guessed at plan or seat limits. That guess was wrong, or at least unneeded.
+
+Alison found the cause. Under Configuration, then General, the Branch Context setting read `main`, while the repo's real branch is `dev` and `main` has never had an upload. She changed it to `dev`, and the repo showed as active. The before and after is observed. The mechanism is not confirmed. A likely reading is that Codecov judged the repo by activity on `main`, but I have not seen that stated anywhere.
+
+A wrong turn worth keeping: I first read the dropdown as Codecov's default branch. Then the Yaml page said "Current default branch: dev", and I told Alison the dropdown was probably not what mattered. She was right, and I was not. The same words, "default branch", appeared in two places with different values.
+
+Where `main` came from is unknown. This is a Codecov setting and not an Xcode Cloud problem, so a GitHub Actions upload would have shown the same label until the setting was changed.
+
+### 11. "YAML: Get Started", though `codecov.yml` was in the repo
+
+The Configuration Manager prompted "Get Started" for YAML, yet the `ignore` rules in the committed `codecov.yml` clearly worked. The Yaml page explains how both can be true: it shows a repository-level YAML stored in Codecov, which was empty, and says a commit's own YAML overrides it. So there are two YAMLs, and the prompt was about the empty one. That fits the evidence. I have not confirmed it in Codecov's documentation.
+
+A small lesson from the same pages: Codecov's General settings page shows the repository upload token in plain text. Crop screenshots before sharing them.
+
 ---
 
 ## Decisions made
@@ -128,8 +144,9 @@ I told the issue that the workflow now tested on one simulator. The Codecov page
 | Run from repo root | #73, `ab2b432` | Not checked on its own. The same behaviour is in the next row |
 | Verbose logging | #74, `ec8b976` | Rejected, showed 1 file visible |
 | Stand-in file list | #75, `f42d96b` | Accepted, 9 of 9 lines |
-| Comment fix | #76 | Open |
-| One simulator uploads | #78 | Open |
+| Comment fix | #76 | Merged |
+| One simulator uploads | #78, `097eb4d` | Merged. `662df04` has data on Codecov. Upload count and the device type value not yet read from a log |
+| Branch Context changed from `main` to `dev` | Codecov setting, no commit | Repo listed as active |
 
 ---
 
@@ -145,7 +162,8 @@ I told the issue that the workflow now tested on one simulator. The Codecov page
 ## Open threads
 
 - Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
-- The real value of `CI_TEST_DESTINATION_DEVICE_TYPE` (#78).
+- The real value of `CI_TEST_DESTINATION_DEVICE_TYPE`, and that exactly one upload happens per commit (#78). Codecov has data for the first commit after the merge, so at least one run uploaded.
+- Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
 - Pin the downloaded tools and verify the Codecov binary's signature (#71). The checksum matched, and the signature was never checked.
 - The Build 3 crash logs.
