@@ -13,7 +13,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #8 Bundle ID | Decided: `net.sailawaystudios.photocleanup` |
 | #8 Display name | Working name "Another Look", subtitle "Your photos, day by day." Not yet reserved in App Store Connect |
 | #9 Project created | Done, on branch `feat/create-xcode-project` (local, not pushed) |
-| #9 Structure | Domain, Boundary and UI folders. Three test targets. All placeholder tests pass |
+| #9 Structure | `UI/` folder committed. `Domain/` and `Boundary/` are planned, and will be tracked once they hold a file. Three test targets. All placeholder tests pass |
 | #9 Display name set in project | Done: "Another Look" |
 | #10 Run on device | Not started. Signing says the team has no registered devices |
 
@@ -36,8 +36,8 @@ flowchart TB
 
 | Layer | Folder | Test target | Tool |
 |---|---|---|---|
-| Domain | `Domain/` | DomainTests | Swift Testing |
-| Boundary | `Boundary/` | BoundaryTests | Swift Testing, against fakes |
+| Domain | `Domain/` (planned) | DomainTests | Swift Testing |
+| Boundary | `Boundary/` (planned) | BoundaryTests | Swift Testing, against fakes |
 | UI | `UI/` | UITests | XCUITest |
 
 Before and after: before, any code could call `Date()` or the photo library directly, which made rules like "January 1" untestable. After, those calls only exist behind a seam, and tests control them.
@@ -97,6 +97,10 @@ The project file is `project.xcproj` and not the familiar `project.pbxproj`. Thi
 
 After adding the test targets, git showed a new untracked folder, `xcodeproj/xcshareddata/xcodecloud/`, holding one `manifest.json` (a project ID and the app target's ID). The first guess was build schemes, which was wrong. It turned out to be a side effect of trying out Xcode Cloud, Apple's hosted build service. Not part of the plan for this episode, so it was left out of the commit. If Xcode Cloud is turned on later, Xcode will recreate the file.
 
+### 9. Empty folders do not exist as far as git is concerned
+
+`Domain/` and `Boundary/` were created on disk, but git only stores files, so neither made it into the commit. Two reviewers (Rowan and Copilot) caught this on the PR: a fresh clone would show only `UI/`. It had been noticed during the work and not written down, which is how it slipped through. The fix chosen here was to describe the folders as planned and let them appear with their first source file in Episode 4. The common alternative is a `.gitkeep` placeholder in each.
+
 ---
 
 ## Decisions made
@@ -111,7 +115,7 @@ After adding the test targets, git showed a new untracked folder, `xcodeproj/xcs
 ## Evidence
 
 - Branch: `feat/create-xcode-project`
-- Commits: `0e28fbf` (project), `700414b` (layer folders and test targets)
+- Commits: `0e28fbf` (project), `700414b` (UI folder and test targets)
 - Tests: all placeholder tests pass in Xcode (Cmd+U). They prove the layers are wired up, not any behavior.
 
 ---
