@@ -60,3 +60,31 @@ fastlane/report.xml
 fastlane/Preview.html
 fastlane/screenshots/**/*.png
 fastlane/test_output
+
+# Personal assistant context — not for the public repo
+CLAUDE.md
+AGENTS.md
+.claude/
+# Ignore what is inside .github/, not the directory itself: git cannot
+# re-include anything under a directory that is ignored outright, so an
+# exception below `.github/` would silently do nothing.
+.github/*
+# If real GitHub config (workflows, issue templates, etc.) is ever added here,
+# uncomment or add exceptions, e.g.:
+!.github/workflows/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+
+# Dependencies / build output — uncomment what applies
+# node_modules/
+# dist/
+# .venv/
+# __pycache__/
+
+# Secrets
+.env
+.env.local
+*.local.md
+*.local.json
