@@ -1,0 +1,152 @@
+# Side quest working notes: Codecov from Xcode Cloud
+
+Raw notes kept while building, to support a side quest article. Written as things happened, so the order is the order of events. Nothing here is polished, and corrections are marked as corrections. Issues: #69 (the side quest), #71 (cleanup), #68 (the main path, GitHub Actions).
+
+Started 2026-12-01. State when these notes were written: coverage from Xcode Cloud reaches Codecov, with a workaround. Open pull requests: #76 (a comment fix) and #78 (upload from one simulator only).
+
+---
+
+## The question
+
+Xcode Cloud already runs the tests and shows a coverage tab in App Store Connect. Can the same coverage reach Codecov, so that build, tests and coverage live next to the code on GitHub? The main plan is GitHub Actions (#68). This side quest tries the other route, so the choice rests on what happened and not on a guess.
+
+Before and after: before, coverage was visible only inside App Store Connect. After, it is in Codecov, with the test files left out of the number.
+
+---
+
+## The shape of the problem
+
+A test action runs in two phases, on separate machines. The post-build script runs on the second one.
+
+```mermaid
+flowchart LR
+    subgraph A["Machine A: build"]
+        a1["Full repo checkout"]
+        a2["build-for-testing"]
+    end
+    subgraph B["Machine B: test, one per simulator"]
+        b1["test-without-building"]
+        b2["ci_post_xcodebuild.sh"]
+        b3["Only ci_scripts/ is there"]
+    end
+    cc["Codecov"]
+    gh["GitHub: source files, codecov.yml"]
+    a2 --> b1 --> b2 --> cc
+    gh -.-> cc
+```
+
+Apple documents this: "The source code isn't available when Xcode Cloud runs your tests in the second phase." We found it the hard way, by experiment, before reading it. Lesson for the essay: read the environment reference before debugging, not after.
+
+What an upload contains, and which part was missing:
+
+| Piece | Xcode Cloud (rejected) | A Mac with the repo (accepted) |
+|---|---|---|
+| Coverage report | Valid | Same shape, valid |
+| Commit, branch, repo slug, token | Passed explicitly | Passed explicitly |
+| **File list the CLI sends** | **1 file** (the script) | **49 to 51 files** |
+| Source code | Not uploaded. Codecov reads it from GitHub | Same |
+| `codecov.yml` | Codecov reads it from GitHub | Same |
+
+---
+
+## Hiccups, in order
+
+### 1. A claim that was only true "as of Build 1"
+
+The first Xcode Cloud email showed a single "Build - iOS" result, so I said the workflow only builds and runs no tests. By Build 3, a "Test - iOS" action existed and App Store Connect showed coverage (100% of 12 executable lines of template code). The workflow had changed in between.
+
+Correction, kept on purpose: "currently" was the wrong word. The evidence was from one build, and the claim should have said "as of Build 1". Both issues that repeated it had to be edited.
+
+### 2. A flaky UI test failed Build 4
+
+`UITests/testExample()` failed with "Failed to get background assertion for target app", which made `xcodebuild` exit 65. A rebuild passed. The app is a single "Hello, world!" screen, and `testLaunchPerformance` launched it fine in the same run, so this looked like the environment, not our code. That is an inference. Build 3 also had four crash log artifacts on a passing build, which are still unexplained (#71).
+
+### 3. Codecov said "unusable report" and gave no detail
+
+The first upload showed 0.00% and "8 upload errors". The message lists four possible causes: source code unavailability, path mismatch, empty report, incorrect data format. It also says the page will not reflect later uploads for that commit, so a rejected commit stays rejected. Every test of a fix needed a new merge to `dev` until the experiments moved to a Mac.
+
+The 8 errors were most likely two runs of four uploads (the failed Build 4 and its rebuild), because the workflow tests on four simulators. That is an inference from the counts.
+
+### 4. The report was valid, but its paths were absolute
+
+Downloading the rejected upload from Codecov's page showed valid Cobertura XML (51 lines) whose file names were `/Volumes/workspace/repository/photocleanup/...`, which match no file in the repo. A `fixes` rule in `codecov.yml` with an empty replacement was tried first. PR #72 rewrote the paths in the script with `sed` instead. Result: still rejected. The rewrite was correct but not the cause. We never confirmed whether the `fixes` rule had been.
+
+The uploaded file has a wrapper around the report: a list of files, a `# path=` line, then the XML. At one point I was asked whether that wrapper was part of the report. It is not. It is added by the CLI.
+
+### 5. Running from the repo root did not help, and my explanation was wrong
+
+PR #73 ran the CLI from the repo root, on the theory that it was running from the wrong folder. We never looked at Codecov's page for that merge on its own. PR #74 added verbose logging, and the run after it was still rejected, and the log showed why: `running from /Volumes/workspace/repository, 1 files visible`, `NoVersioningSystem`, `Found 1 network files to report`.
+
+Correction, kept on purpose: I had said the checkout was clearly present "because the script ran from it". It was not. Only `ci_scripts/` is copied to the test machine. That claim went into a PR description and a script comment, and both were wrong.
+
+### 6. Separating two differences, off Xcode Cloud
+
+Uploading from a Mac with the CLI let us test without burning commits. The accepted and rejected runs differed in two ways, the file list and a local `codecov.yml`, and I had called the second harmless without evidence. Alison pointed out that a `codecov.yml` does sit in the repo root, which made the gap visible. Three uploads of the same report, token and slug:
+
+| Folder the CLI ran from | File list | Local `codecov.yml` | Result |
+|---|---|---|---|
+| Repo root (`86bd163`) | 51 | yes | Accepted |
+| Config only (`d30ed9c`) | 1 | yes | Rejected |
+| Repo files only (`326e640`) | 49 | no | Accepted |
+
+So the file list changes the outcome, and the local config does not. The files-only upload had no `codecov.yml` and still had the test files dropped, so Codecov reads the `ignore` rules from GitHub. We still do not know how Codecov uses the file list. The one-file list is the only difference we found.
+
+Side effects worth remembering:
+- The CLI's default plugins wrote five `*.coverage.txt` files into the repo root on my Mac. `--plugin noop` stops that.
+- The token did not appear in the verbose logs we read. A dry run had suggested that, but it makes no network request, so the first real log needed reading to be sure.
+
+### 7. The fix: stand-in files
+
+PR #75 creates an empty file for each path in the report and uploads from that folder, so the file list holds the right names. Real source is not needed, since Codecov reads it from GitHub. A guard refuses report file names containing `..`, because without it a name like `photocleanup/../../escape.swift` writes outside the folder (tested). First accepted Xcode Cloud upload: `dev`, `f42d96b`, 100.00%, with the test files dropped.
+
+### 8. A wrong prediction: 9 lines, not 6
+
+I said Codecov would show the two app files at 6 of 6 lines, because uploads from the Mac showed 6 (it drops brace-only lines). The Xcode Cloud upload shows 9 of 9. Likely reason, not confirmed: the CLI's "file fixes" step reads the local file contents to find brace-only lines, and the stand-ins are empty. Consequence: tracked-line counts can differ between upload routes (#76).
+
+### 9. Four simulators, four uploads
+
+I told the issue that the workflow now tested on one simulator. The Codecov pages said otherwise: 8, 4 and 4 uploads for three commits. The Build 4 log I read showed one device, which was one of four. PR #78 uploads from one device only, chosen by `CI_TEST_DESTINATION_DEVICE_TYPE`. If that value is not what we expect, nothing uploads for that commit, so the device type is always logged.
+
+---
+
+## Decisions made
+
+- GitHub Actions stays the main path (#68). This side quest is finished for its own sake and for the article.
+- Tests keep running on four simulators. Only one uploads.
+- The script treats everything after the early exits as best effort, so a flaky tool download never turns a green build red.
+- `manifest.json` stays uncommitted. The build does not need it.
+- Debug without burning commits: once a commit is rejected, move the experiments off the CI system.
+
+---
+
+## Evidence
+
+| What | Commit or PR | Result |
+|---|---|---|
+| First upload | `50d6765` | Rejected, 8 upload errors |
+| Paths made relative | #72, `1a733fd` | Rejected |
+| Run from repo root | #73, `ab2b432` | Not checked on its own. The same behaviour is in the next row |
+| Verbose logging | #74, `ec8b976` | Rejected, showed 1 file visible |
+| Stand-in file list | #75, `f42d96b` | Accepted, 9 of 9 lines |
+| Comment fix | #76 | Open |
+| One simulator uploads | #78 | Open |
+
+---
+
+## What differs from GitHub Actions (to fill in once #68 exists)
+
+- Xcode Cloud needs the stand-in workaround, since its test machine has no checkout. GitHub Actions has one.
+- Tracked-line counts differ by route (9 against 6 here), though coverage is 100% on both.
+- Debugging cost: Codecov's page gave only a generic error. The CLI's verbose log and the downloadable upload were what helped.
+- Not yet compared: token handling (a secret environment variable here, a GitHub secret there), what a pull request looks like, setup effort, run time, queue time and cost.
+
+---
+
+## Open threads
+
+- Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
+- The real value of `CI_TEST_DESTINATION_DEVICE_TYPE` (#78).
+- Whether the four simulators give the same report.
+- Pin the downloaded tools and verify the Codecov binary's signature (#71). The checksum matched, and the signature was never checked.
+- The Build 3 crash logs.
+- Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).
