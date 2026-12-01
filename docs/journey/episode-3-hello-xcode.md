@@ -79,6 +79,8 @@ At one point there were two Xcode sessions open, and moving between them caused 
 
 The assistant's Xcode tools only see the workspace they are attached to. In the `Files` workspace the target list was empty, so the assistant could not add the test targets and the clicks had to be done in the project window. It could still create folders and move files on disk, because the project's source entry is the whole `photocleanup` folder, so Xcode picked up new folders without any project-file edits.
 
+The same is true of every assistant session: each assistant's Xcode tools only reach the workspace its session is attached to. A session attached to the `Files` workspace cannot see the project's targets, and a session attached to the project window cannot see the rest of the repo. When a tool result looks empty or wrong, check which workspace the session is attached to before suspecting the tool.
+
 Related: the `Files` view of the repo showed `docs` with no expand arrow, as if empty, though it had content on disk. The files were fine. The view was stale or incomplete.
 
 ### 5. The template did not include the tests we wanted
@@ -101,6 +103,21 @@ After adding the test targets, git showed a new untracked folder, `xcodeproj/xcs
 
 `Domain/` and `Boundary/` were created on disk, but git only stores files, so neither made it into the commit. Two reviewers (Rowan and Copilot) caught this on the PR: a fresh clone would show only `UI/`. It had been noticed during the work and not written down, which is how it slipped through. The fix chosen here was to describe the folders as planned and let them appear with their first source file in Episode 4. The common alternative is a `.gitkeep` placeholder in each.
 
+### 10. The iCloud capability: what it is, and a tool that said yes and did nothing
+
+**What it is.** The iCloud key-value store is a small synced dictionary that Apple keeps in step across a person's devices. It holds a few kilobytes of simple values, with no server of ours and no account. Turning it on means adding one entitlement, `com.apple.developer.ubiquity-kvstore-identifier`, set to `$(TeamIdentifierPrefix)$(CFBundleIdentifier)`. In plain terms, the entitlement is the app's signed permission slip to read and write its own corner of that store. Only the key-value store is enabled. There is no CloudKit and no iCloud Documents.
+
+**Why this app needs it.** The review log answers "which days have I finished?" It is one entry per year, holding the set of finished month-days (`"reviewed-2027": ["01-01", "01-02", ...]`). It is keyed by year because November 21 next year needs a fresh look. It is small, it must follow the person across devices, and it must not need a server. That is exactly what the key-value store is for. The photos themselves stay in the Photos library, and the flags stay in the Cleanup Queue album.
+
+Before and after: before, the review log could only live on one phone. After, it syncs through Apple, and the app still has no server and no account.
+
+**Signing hiccups.**
+
+- The first call to add the entitlement returned success and left an empty entitlements file, with no `CODE_SIGN_ENTITLEMENTS` setting in the project. Nothing flagged it. It was only found by reading the file on disk. The retry worked: the file held the key and the project pointed at it. We do not know why the first attempt did nothing. A closed window is one possibility, but that is a guess. The lesson is to check the file, not the tool's answer.
+- The tool also wrote an empty `com.apple.developer.icloud-container-identifiers` array. That key is the container list for CloudKit and iCloud Documents. Empty means no containers, so it grants nothing, and it appears to be what Xcode writes when only key-value storage is ticked. It was kept on purpose.
+- The Xcode Cloud `manifest.json` from hiccup 8 reappeared and was left out of the commit again.
+- Simulator builds do not prove signing. The build and all four tests pass, but a simulator build signs with "Sign to Run Locally" and keeps capability entitlements out of the real signature. The resolved value is visible in `Entitlements-Simulated.plist` (`M6R5CX69V6.net.sailawaystudios.photocleanup`). Whether the team can register the iCloud capability on the App ID is not known yet. That check happens with the first device build in #10.
+
 ---
 
 ## Decisions made
@@ -122,7 +139,7 @@ After adding the test targets, git showed a new untracked folder, `xcodeproj/xcs
 
 ## Open threads
 
-- Add the iCloud key-value capability (the rest of #9).
+- Confirm the iCloud key-value capability registers on the App ID. The entitlement is in place (the rest of #9), but only a device build in #10 will show whether signing accepts it.
 - Reserve the name in App Store Connect. Optionally check the USPTO database (Class 9 and 42).
 - #10: connect an iPhone, turn on Developer Mode, register the device, run the app.
 - Decide where the project commits belong in the issue list, and which branch PRs target (assumed `dev`).
