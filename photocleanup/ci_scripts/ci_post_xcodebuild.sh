@@ -93,7 +93,15 @@ upload_coverage() {
     cd "$REPO_ROOT" || exit 1
     # Log what the CLI will see, so a rejected upload can be diagnosed from the log.
     echo "Coverage upload: running from $(pwd), $(find . -type f -not -path './.git/*' | wc -l | tr -d ' ') files visible."
-    "$WORK_DIR/codecov" upload-process \
+    # -v is a global option, so it goes before the subcommand. It logs what the CLI
+    #    does, which is the only way to see more than Codecov's generic rejection.
+    # --network-root-folder says where the file list starts. Its default is the
+    #    current directory; it is passed explicitly so the log shows the intent.
+    # --fail-on-error makes an upload error exit non-zero. Without it the
+    #    "uploading to Codecov failed" message may never print. The build still passes.
+    "$WORK_DIR/codecov" -v upload-process \
+      --fail-on-error \
+      --network-root-folder "$REPO_ROOT" \
       --token "$CODECOV_TOKEN" \
       --git-service github \
       --slug "$CODECOV_SLUG" \
