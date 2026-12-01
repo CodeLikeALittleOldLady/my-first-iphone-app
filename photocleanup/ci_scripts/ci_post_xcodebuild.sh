@@ -71,6 +71,28 @@ upload_coverage() {
     echo "Coverage upload: warning, absolute paths remain after the rewrite."
   fi
 
+  # 3c. Build the file list the CLI sends with the report (the "network"). The
+  #     CLI lists the files in the folder it runs from. The test machine has no
+  #     source checkout, only ci_scripts/, so that list held just this script,
+  #     and every Xcode Cloud upload was rejected as unusable. The same report
+  #     was accepted when uploaded from a folder holding the repo's files, and
+  #     rejected from a folder holding one file, so the list appears to be what
+  #     matters. We have not confirmed how Codecov uses it.
+  #     The report already names the real repository files, so create an empty
+  #     stand-in for each one and upload from that folder. Codecov reads the real
+  #     source from GitHub. The CLI counts empty files in the list.
+  NETWORK_DIR="$WORK_DIR/network"
+  mkdir -p "$NETWORK_DIR" || { stage_failed "creating the file list folder"; return 1; }
+  grep -o 'filename="[^"]*"' "$WORK_DIR/coverage-relative.xml" \
+    | sed 's/^filename="//; s/"$//' \
+    | while read -r f; do
+        # File names come from the report. Refuse any that climb out of the folder.
+        case "/$f/" in
+          */../*) exit 1 ;;
+        esac
+        mkdir -p "$NETWORK_DIR/$(dirname "$f")" && : > "$NETWORK_DIR/$f" || exit 1
+      done || { stage_failed "building the file list"; return 1; }
+
   # 4. Download the Codecov CLI.
   curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov || { stage_failed "downloading the Codecov CLI"; return 1; }
   chmod +x "$WORK_DIR/codecov" || { stage_failed "making the Codecov CLI executable"; return 1; }
@@ -83,14 +105,17 @@ upload_coverage() {
     PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
   fi
 
-  # 6. Upload from the repository root. The CLI sends Codecov a list of the files
-  #    it can see, and Codecov matches the report's file names against that list.
-  #    Run from ci_scripts/, the first two real uploads listed only this script,
-  #    and both were rejected as unusable. Run from the root, the list should hold
-  #    the repo's files, such as photocleanup/photocleanup/UI/ContentView.swift.
+  # 6. Upload from the file list folder built in step 3c. Uploads run from
+  #    ci_scripts/ and then from the repository root both listed only this
+  #    script, because that is all the test machine has (see the "network"
+  #    section of a downloaded upload). The stand-in folder lists exactly the
+  #    files the report names, such as photocleanup/photocleanup/UI/ContentView.swift.
+  #    Expected on Codecov: the two app files at 6 of 6 lines. The report has 9
+  #    lines for them, and Codecov drops the three brace-only ones. The test
+  #    files in the report are removed by the ignore rules in codecov.yml.
   #    Slug, commit and branch are passed explicitly, so nothing is read from Git.
   (
-    cd "$REPO_ROOT" || exit 1
+    cd "$NETWORK_DIR" || exit 1
     # Log what the CLI will see, so a rejected upload can be diagnosed from the log.
     echo "Coverage upload: running from $(pwd), $(find . -type f -not -path './.git/*' | wc -l | tr -d ' ') files visible."
     # -v is a global option, so it goes before the subcommand. It logs what the CLI
@@ -101,7 +126,7 @@ upload_coverage() {
     #    "uploading to Codecov failed" message may never print. The build still passes.
     "$WORK_DIR/codecov" -v upload-process \
       --fail-on-error \
-      --network-root-folder "$REPO_ROOT" \
+      --network-root-folder "$NETWORK_DIR" \
       --token "$CODECOV_TOKEN" \
       --git-service github \
       --slug "$CODECOV_SLUG" \
