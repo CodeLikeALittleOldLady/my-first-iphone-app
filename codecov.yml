@@ -1,0 +1,13 @@
+# codecov.yml (repository root)
+
+# Xcode Cloud reports absolute paths rooted at its checkout folder.
+# Strip that prefix so paths match the files in this repository.
+fixes:
+  - "/Volumes/workspace/repository/::"
+
+# Test targets are included in the coverage report by xcresultparser.
+# Exclude them so the percentage reflects app code only.
+ignore:
+  - "photocleanup/UITests"
+  - "photocleanup/DomainTests"
+  - "photocleanup/BoundaryTests"
