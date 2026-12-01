@@ -7,12 +7,15 @@
 # that is 1 (build) + 1 (build-for-testing) + N (test-without-building) runs.
 #
 # Only test-without-building produces coverage, so every other run exits early.
-# Each simulator uploads its own report; Codecov merges uploads for the same
-# commit, so the final numbers are the same as a single upload.
+# Each simulator uploads its own report. Codecov combines uploads for the same
+# commit, but we have not checked that the combined numbers equal a single
+# upload. Running the workflow on one simulator avoids the question.
+#
+# Coverage is best effort. Any failure after the early exits below (installing
+# the converter, converting, downloading the CLI, uploading) logs a warning
+# and lets the build pass, so a flaky tool download never turns a good build red.
 #
 # Required: a secret environment variable CODECOV_TOKEN in the workflow.
-
-set -e
 
 # 1. Only act on a test run that produced a result bundle.
 if [ "$CI_XCODEBUILD_ACTION" != "test-without-building" ]; then
@@ -30,41 +33,44 @@ if [ -z "$CODECOV_TOKEN" ]; then
   exit 0
 fi
 
-WORK_DIR="$(mktemp -d)"
+upload_coverage() {
+  WORK_DIR="$(mktemp -d)" || return 1
 
-# 2. Install the converter. Every Xcode Cloud run starts on a clean machine,
-#    so this happens on each test run rather than once in ci_post_clone.sh.
-if ! command -v xcresultparser >/dev/null 2>&1; then
-  brew tap a7ex/homebrew-formulae
-  brew install xcresultparser
-fi
+  # 2. Install the converter. Every Xcode Cloud run starts on a clean machine,
+  #    so this happens on each test run rather than once in ci_post_clone.sh.
+  if ! command -v xcresultparser >/dev/null 2>&1; then
+    brew tap a7ex/homebrew-formulae || return 1
+    brew install xcresultparser || return 1
+  fi
 
-# 3. Convert the .xcresult bundle to Cobertura XML.
-#    Test bundles are included here; codecov.yml ignores them.
-#    (xcresultparser's -t filter does not apply to Cobertura output.)
-xcresultparser --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml"
+  # 3. Convert the .xcresult bundle to Cobertura XML.
+  #    Test bundles are included here; codecov.yml ignores them.
+  #    (xcresultparser's -t filter does not apply to Cobertura output.)
+  xcresultparser --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml" || return 1
 
-# 4. Download the Codecov CLI.
-curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov
-chmod +x "$WORK_DIR/codecov"
+  # 4. Download the Codecov CLI.
+  curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov || return 1
+  chmod +x "$WORK_DIR/codecov" || return 1
 
-# 5. Work out branch and PR. Pull request builds use different variables
-#    from branch builds.
-BRANCH="${CI_PULL_REQUEST_SOURCE_BRANCH:-$CI_BRANCH}"
-PR_ARGS=""
-if [ -n "$CI_PULL_REQUEST_NUMBER" ]; then
-  PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
-fi
+  # 5. Work out branch and PR. Pull request builds use different variables
+  #    from branch builds.
+  BRANCH="${CI_PULL_REQUEST_SOURCE_BRANCH:-$CI_BRANCH}"
+  PR_ARGS=""
+  if [ -n "$CI_PULL_REQUEST_NUMBER" ]; then
+    PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
+  fi
 
-# 6. Upload. Commit and branch are passed explicitly because the source
-#    checkout may not be present on the machine that ran the tests.
-#    A failed upload logs a warning instead of failing the build.
-"$WORK_DIR/codecov" upload-process \
-  --token "$CODECOV_TOKEN" \
-  --git-service github \
-  --sha "$CI_COMMIT" \
-  --branch "$BRANCH" \
-  $PR_ARGS \
-  --file "$WORK_DIR/coverage.xml" \
-  --disable-search \
-  || echo "Coverage upload: Codecov upload failed (build continues)."
+  # 6. Upload. Commit and branch are passed explicitly because the source
+  #    checkout may not be present on the machine that ran the tests.
+  "$WORK_DIR/codecov" upload-process \
+    --token "$CODECOV_TOKEN" \
+    --git-service github \
+    --sha "$CI_COMMIT" \
+    --branch "$BRANCH" \
+    $PR_ARGS \
+    --file "$WORK_DIR/coverage.xml" \
+    --disable-search
+}
+
+upload_coverage || echo "Coverage upload: failed (build continues)."
+exit 0
