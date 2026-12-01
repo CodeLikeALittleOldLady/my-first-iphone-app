@@ -75,7 +75,7 @@ The uploaded file has a wrapper around the report: a list of files, a `# path=` 
 
 ### 5. Running from the repo root did not help, and my explanation was wrong
 
-PR #73 ran the CLI from the repo root, on the theory that it was running from the wrong folder. We never looked at Codecov's page for that merge on its own. PR #74 added verbose logging, and the run after it was still rejected, and the log showed why: `running from /Volumes/workspace/repository, 1 files visible`, `NoVersioningSystem`, `Found 1 network files to report`.
+PR #73 ran the CLI from the repo root, on the theory that it was running from the wrong folder. Codecov's commit list later showed that merge's upload as failed too. PR #74 added verbose logging, and the run after it was still rejected, and the log showed why: `running from /Volumes/workspace/repository, 1 files visible`, `NoVersioningSystem`, `Found 1 network files to report`.
 
 Correction, kept on purpose: I had said the checkout was clearly present "because the script ran from it". It was not. Only `ci_scripts/` is copied to the test machine. That claim went into a PR description and a script comment, and both were wrong.
 
@@ -106,6 +106,10 @@ I said Codecov would show the two app files at 6 of 6 lines, because uploads fro
 ### 9. Four simulators, four uploads
 
 I told the issue that the workflow now tested on one simulator. The Codecov pages said otherwise: 8, 4 and 4 uploads for three commits. The Build 4 log I read showed one device, which was one of four. PR #78 uploads from one device only, chosen by `CI_TEST_DESTINATION_DEVICE_TYPE`. If that value is not what we expect, nothing uploads for that commit, so the device type is always logged.
+
+Result: the first merge to `dev` after the guard that was checked on Codecov (`d8bb1b9`, the merge of #80) shows "1 merged" under Coverage reports history, where earlier commits showed 4 or 8. CI passed. One upload implies the variable was set, because if it were empty every run would have uploaded. That holds unless the workflow's destinations were also cut to one, which I have not checked. The real value of `CI_TEST_DESTINATION_DEVICE_TYPE` has not been read from a log.
+
+Per-file counts on that commit: `ContentView.swift` 4 of 4 and `PhotoCleanupApp.swift` 5 of 5. These match the report's own counts, which fits the explanation for 9 lines against 6 (hiccup 8). That explanation is still unconfirmed.
 
 ### 10. Uploads were accepted, but Codecov listed the repo as "Deactivated"
 
@@ -141,11 +145,11 @@ A small lesson from the same pages: Codecov's General settings page shows the re
 |---|---|---|
 | First upload | `50d6765` | Rejected, 8 upload errors |
 | Paths made relative | #72, `1a733fd` | Rejected |
-| Run from repo root | #73, `ab2b432` | Not checked on its own. The same behaviour is in the next row |
+| Run from repo root | #73, `ab2b432` | Rejected (a failed upload in Codecov's commit list) |
 | Verbose logging | #74, `ec8b976` | Rejected, showed 1 file visible |
 | Stand-in file list | #75, `f42d96b` | Accepted, 9 of 9 lines |
 | Comment fix | #76 | Merged |
-| One simulator uploads | #78, `097eb4d` | Merged. `662df04` has data on Codecov. Upload count and the device type value not yet read from a log |
+| One simulator uploads | #78, `097eb4d` | Merged. The next checked commit, `d8bb1b9`, has one upload on Codecov, where earlier commits had 4 or 8 |
 | Branch Context changed from `main` to `dev` | Codecov setting, no commit | Repo listed as active |
 
 ---
@@ -162,7 +166,7 @@ A small lesson from the same pages: Codecov's General settings page shows the re
 ## Open threads
 
 - Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
-- The real value of `CI_TEST_DESTINATION_DEVICE_TYPE`, and that exactly one upload happens per commit (#78). Codecov has data for the first commit after the merge, so at least one run uploaded.
+- The real value of `CI_TEST_DESTINATION_DEVICE_TYPE`, read from a log (#78). One upload per commit is confirmed on Codecov.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
 - Pin the downloaded tools and verify the Codecov binary's signature (#71). The checksum matched, and the signature was never checked.
