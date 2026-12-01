@@ -110,9 +110,13 @@ upload_coverage() {
   #    script, because that is all the test machine has (see the "network"
   #    section of a downloaded upload). The stand-in folder lists exactly the
   #    files the report names, such as photocleanup/photocleanup/UI/ContentView.swift.
-  #    Expected on Codecov: the two app files at 6 of 6 lines. The report has 9
-  #    lines for them, and Codecov drops the three brace-only ones. The test
-  #    files in the report are removed by the ignore rules in codecov.yml.
+  #    Observed on Codecov (dev, f42d96b): the two app files at 9 of 9 lines.
+  #    The report has 9 lines for them, so none are dropped. Uploads made from a
+  #    machine holding the real source files showed 6 of 6, so the brace-only lines
+  #    were dropped there. That looks like the CLI's file fixes reading the local
+  #    file contents, which are empty here. Not confirmed. Tracked-line counts may
+  #    therefore differ between upload routes. The test files in the report are
+  #    removed by the ignore rules in codecov.yml.
   #    Slug, commit and branch are passed explicitly, so nothing is read from Git.
   (
     cd "$NETWORK_DIR" || exit 1
