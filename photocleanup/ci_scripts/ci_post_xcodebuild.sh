@@ -33,24 +33,30 @@ if [ -z "$CODECOV_TOKEN" ]; then
   exit 0
 fi
 
+# Log which stage failed, then return non-zero so upload_coverage stops.
+stage_failed() {
+  echo "Coverage upload: $1 failed."
+  return 1
+}
+
 upload_coverage() {
-  WORK_DIR="$(mktemp -d)" || return 1
+  WORK_DIR="$(mktemp -d)" || { stage_failed "creating a temp directory"; return 1; }
 
   # 2. Install the converter. Every Xcode Cloud run starts on a clean machine,
   #    so this happens on each test run rather than once in ci_post_clone.sh.
   if ! command -v xcresultparser >/dev/null 2>&1; then
-    brew tap a7ex/homebrew-formulae || return 1
-    brew install xcresultparser || return 1
+    brew tap a7ex/homebrew-formulae || { stage_failed "installing xcresultparser (brew tap)"; return 1; }
+    brew install xcresultparser || { stage_failed "installing xcresultparser (brew install)"; return 1; }
   fi
 
   # 3. Convert the .xcresult bundle to Cobertura XML.
   #    Test bundles are included here; codecov.yml ignores them.
   #    (xcresultparser's -t filter does not apply to Cobertura output.)
-  xcresultparser --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml" || return 1
+  xcresultparser --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml" || { stage_failed "converting the result bundle"; return 1; }
 
   # 4. Download the Codecov CLI.
-  curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov || return 1
-  chmod +x "$WORK_DIR/codecov" || return 1
+  curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov || { stage_failed "downloading the Codecov CLI"; return 1; }
+  chmod +x "$WORK_DIR/codecov" || { stage_failed "making the Codecov CLI executable"; return 1; }
 
   # 5. Work out branch and PR. Pull request builds use different variables
   #    from branch builds.
@@ -69,8 +75,9 @@ upload_coverage() {
     --branch "$BRANCH" \
     $PR_ARGS \
     --file "$WORK_DIR/coverage.xml" \
-    --disable-search
+    --disable-search || { stage_failed "uploading to Codecov"; return 1; }
 }
 
-upload_coverage || echo "Coverage upload: failed (build continues)."
+# Reporting is optional: whatever failed, the test result stands.
+upload_coverage || echo "Coverage upload: skipped after the failure above (build continues)."
 exit 0
