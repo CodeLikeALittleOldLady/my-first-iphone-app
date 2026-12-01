@@ -7,9 +7,9 @@
 # that is 1 (build) + 1 (build-for-testing) + N (test-without-building) runs.
 #
 # Only test-without-building produces coverage, so every other run exits early.
-# Each simulator uploads its own report. Codecov combines uploads for the same
-# commit, but we have not checked that the combined numbers equal a single
-# upload. Running the workflow on one simulator avoids the question.
+# The tests run on every simulator, but app-code coverage is the same on each,
+# so only one simulator uploads (see CODECOV_UPLOAD_DEVICE below). That avoids N
+# uploads per commit and the question of how Codecov combines them.
 #
 # Coverage is best effort. Any failure after the early exits below (installing
 # the converter, converting, downloading the CLI, uploading) logs a warning
@@ -19,7 +19,11 @@
 # Optional: CODECOV_SLUG (owner/repo) overrides the default below. The slug is
 # passed explicitly because the test machine may have no Git checkout to read
 # it from. It is not a secret.
+# Optional: CODECOV_UPLOAD_DEVICE is the simulator that uploads, matched exactly
+# against CI_TEST_DESTINATION_DEVICE_TYPE (for example "iPhone 16"). It is not a
+# secret. If that variable is empty, every run uploads rather than none.
 CODECOV_SLUG="${CODECOV_SLUG:-CodeLikeALittleOldLady/my-first-iphone-app}"
+CODECOV_UPLOAD_DEVICE="${CODECOV_UPLOAD_DEVICE:-iPhone 16}"
 
 # 1. Only act on a test run that produced a result bundle.
 if [ "$CI_XCODEBUILD_ACTION" != "test-without-building" ]; then
@@ -35,6 +39,20 @@ fi
 if [ -z "$CODECOV_TOKEN" ]; then
   echo "Coverage upload: CODECOV_TOKEN is not set, skipping."
   exit 0
+fi
+
+# 1b. Upload from one simulator only. The device type is always logged, so if the
+#     value differs from what we expect, the log shows what to put in
+#     CODECOV_UPLOAD_DEVICE. A mismatch means no upload for that commit, which
+#     Codecov shows as no data, not as a rejected report.
+if [ -n "$CI_TEST_DESTINATION_DEVICE_TYPE" ]; then
+  if [ "$CI_TEST_DESTINATION_DEVICE_TYPE" != "$CODECOV_UPLOAD_DEVICE" ]; then
+    echo "Coverage upload: skipping device '$CI_TEST_DESTINATION_DEVICE_TYPE' ($CI_TEST_DESTINATION_RUNTIME). Only '$CODECOV_UPLOAD_DEVICE' uploads."
+    exit 0
+  fi
+  echo "Coverage upload: device '$CI_TEST_DESTINATION_DEVICE_TYPE' ($CI_TEST_DESTINATION_RUNTIME) is the uploading device."
+else
+  echo "Coverage upload: CI_TEST_DESTINATION_DEVICE_TYPE is not set, so this run uploads."
 fi
 
 # Log which stage failed, then return non-zero so upload_coverage stops.
