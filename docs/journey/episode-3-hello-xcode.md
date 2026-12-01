@@ -14,7 +14,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #8 Display name | Working name "Another Look", subtitle "Your photos, day by day." Not yet reserved in App Store Connect |
 | #9 Project created | Done, on branch `feat/create-xcode-project` (local, not pushed) |
 | #9 Structure | Domain, Boundary and UI folders. Three test targets. All placeholder tests pass |
-| #9 Display name set in project | Not yet |
+| #9 Display name set in project | Done: "Another Look" |
 | #10 Run on device | Not started. Signing says the team has no registered devices |
 
 ---
@@ -118,7 +118,7 @@ After adding the test targets, git showed a new untracked folder, `xcodeproj/xcs
 
 ## Open threads
 
-- Set the Display Name to "Another Look" in the target's General tab.
+- Add the iCloud key-value capability (the rest of #9).
 - Reserve the name in App Store Connect. Optionally check the USPTO database (Class 9 and 42).
 - #10: connect an iPhone, turn on Developer Mode, register the device, run the app.
 - Decide where the project commits belong in the issue list, and which branch PRs target (assumed `dev`).
