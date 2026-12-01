@@ -16,6 +16,10 @@
 # and lets the build pass, so a flaky tool download never turns a good build red.
 #
 # Required: a secret environment variable CODECOV_TOKEN in the workflow.
+# Optional: CODECOV_SLUG (owner/repo) overrides the default below. The slug is
+# passed explicitly because the test machine may have no Git checkout to read
+# it from. It is not a secret.
+CODECOV_SLUG="${CODECOV_SLUG:-CodeLikeALittleOldLady/my-first-iphone-app}"
 
 # 1. Only act on a test run that produced a result bundle.
 if [ "$CI_XCODEBUILD_ACTION" != "test-without-building" ]; then
@@ -66,11 +70,12 @@ upload_coverage() {
     PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
   fi
 
-  # 6. Upload. Commit and branch are passed explicitly because the source
+  # 6. Upload. Slug, commit and branch are passed explicitly because the source
   #    checkout may not be present on the machine that ran the tests.
   "$WORK_DIR/codecov" upload-process \
     --token "$CODECOV_TOKEN" \
     --git-service github \
+    --slug "$CODECOV_SLUG" \
     --sha "$CI_COMMIT" \
     --branch "$BRANCH" \
     $PR_ARGS \
