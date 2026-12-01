@@ -1,9 +1,9 @@
 # codecov.yml (repository root)
 
-# Xcode Cloud reports absolute paths rooted at its checkout folder.
-# Strip that prefix so paths match the files in this repository.
-fixes:
-  - "/Volumes/workspace/repository/::"
+# File paths are made repo-relative in photocleanup/ci_scripts/ci_post_xcodebuild.sh
+# before the upload, so no `fixes` rule is used. A `fixes` rule with an empty
+# replacement was tried first, and the first real upload was rejected as
+# unusable. We did not confirm that the rule was the cause.
 
 # Test targets are included in the coverage report by xcresultparser.
 # Exclude them so the percentage reflects app code only.
