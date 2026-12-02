@@ -30,17 +30,17 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Tool versions come from repository variables (Settings > Secrets and
-  # variables > Actions > Variables), so they live in one place.
+  # Tool pins come from repository variables (Settings > Secrets and variables >
+  # Actions > Variables), so a version can change without a pull request.
+  # XCRESULTPARSER_VERSION and XCRESULTPARSER_SHA256 are a pair: change them
+  # together. A wrong hash fails the hash check, so a mistake stops the upload
+  # rather than running the wrong binary. The trade-off, chosen on purpose: a pin
+  # change is a settings edit, not a reviewed commit, and leaves no history here.
   XCRESULTPARSER_VERSION: ${{ vars.XCRESULTPARSER_VERSION }}
+  XCRESULTPARSER_SHA256: ${{ vars.XCRESULTPARSER_SHA256 }}
+  # The Codecov CLI needs no hash: the Codecov action checks its GPG signature.
+  # The CODECOV_CLI_SHA256 variable is not read here.
   CODECOV_CLI_VERSION: ${{ vars.CODECOV_CLI_VERSION }}
-  # The hash stays in this file on purpose. It is what decides which binary runs,
-  # so changing it takes a reviewed commit, not a settings edit. A new
-  # XCRESULTPARSER_VERSION without a matching hash here fails the hash check,
-  # which is the safe way to fail. (The XCRESULTPARSER_SHA256 variable is not read.)
-  # The Codecov CLI has no hash here: the Codecov action checks its GPG signature
-  # instead, so the CODECOV_CLI_SHA256 variable is not read either.
-  XCRESULTPARSER_SHA256: "83f60f088f316e3f02019264b291b2d945892fe350e1b04d0623428e31cde9fa"
   # The image's default Xcode can lag behind (27.1 on the first run), and the
   # project's deployment target is iOS 27.2, which Xcode 27.1 cannot build. So the
   # Xcode version is chosen here, not left to the image.
@@ -75,6 +75,10 @@ jobs:
           case "$REST" in
             *[!0-9.]*|""|.*|*.|*..*) echo "::error::Repository variable CODECOV_CLI_VERSION must look like v11.3.2, and is '$CODECOV_CLI_VERSION'."; exit 1 ;;
           esac
+          case "$XCRESULTPARSER_SHA256" in
+            *[!0-9a-f]*|"") echo "::error::Repository variable XCRESULTPARSER_SHA256 must be 64 lowercase hex characters."; exit 1 ;;
+          esac
+          [ "${#XCRESULTPARSER_SHA256}" -eq 64 ] || { echo "::error::Repository variable XCRESULTPARSER_SHA256 must be 64 lowercase hex characters, and has ${#XCRESULTPARSER_SHA256}."; exit 1; }
           echo "xcresultparser $XCRESULTPARSER_VERSION and Codecov CLI $CODECOV_CLI_VERSION, from repository variables."
 
       - name: Show the toolchain and create the simulator
