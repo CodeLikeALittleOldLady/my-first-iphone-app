@@ -34,6 +34,10 @@ env:
   XCRESULTPARSER_VERSION: "3.0.0"
   XCRESULTPARSER_SHA256: "83f60f088f316e3f02019264b291b2d945892fe350e1b04d0623428e31cde9fa"
   CODECOV_CLI_VERSION: "v11.3.2"
+  # The image's default Xcode can lag behind (27.1 on the first run), and the
+  # project's deployment target is iOS 27.2, which Xcode 27.1 cannot build. So the
+  # Xcode version is chosen here, not left to the image.
+  XCODE_VERSION: "27.2"
   # The simulator Xcode Cloud uploads from. It is created fresh for each run,
   # on the newest iOS runtime the image has, rather than assumed to exist.
   DEVICE_TYPE: "com.apple.CoreSimulator.SimDeviceType.iPhone-16"
@@ -54,6 +58,13 @@ jobs:
         # Logged so a difference from Xcode Cloud can be read from the run.
         run: |
           sw_vers
+          XCODE_APP="/Applications/Xcode_$XCODE_VERSION.app"
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "::error::Xcode $XCODE_VERSION is not on this image. Installed:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP"
           xcodebuild -version
           UDID="$(xcrun simctl create "CI iPhone 16" "$DEVICE_TYPE")"
           xcrun simctl list devices | grep -F "$UDID"
