@@ -2,7 +2,7 @@
 
 An experienced engineer builds her first iPhone app, in public, for [Code Like A Little Old Lady](https://github.com/CodeLikeALittleOldLady).
 
-The app is small on purpose. The journey is the point: the accounts, the tools, the confusing moments, and what it feels like to come to Swift and Xcode after years of building for the web.
+The app is small on purpose. The journey is the point: the accounts, the tools, the confusing moments, and what it feels like to come to Swift and Xcode after years of working in data engineering.
 
 ---
 
@@ -164,7 +164,7 @@ Issue labels:
 
 ## Status
 
-Designing, with concept boards from Rowan. No code yet.
+Building. The Xcode project exists, with three test targets (Domain, Boundary and UI) and placeholder tests. The app itself still shows only "Hello, world!". Xcode Cloud builds and tests every push to `dev` and every pull request into it, and reports coverage to Codecov. Next is the core logic, test first (Episode 4).
 
 ## License
 
