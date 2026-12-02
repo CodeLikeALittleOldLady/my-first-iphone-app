@@ -212,7 +212,23 @@ Lesson for the essay: a new test should be shown failing against the code it is 
 
 The first real run was the pull request build for the change itself (Build 22). Its log shows the hardened script on Xcode Cloud: the file list with 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, and the upload queued with status 200.
 
-The same checklist also gained two README items from a closed cleanup issue: the background line (which said the author came from building for the web, when she comes from data engineering) and the Status line (which still said "No code yet"). Those are a separate pull request.
+The same checklist also gained two README items from a closed cleanup issue: the background line (which said the author came from building for the web, when she comes from data engineering) and the Status line (which still said "No code yet"). Those went into #92, merged separately.
+
+### 16. Three reviews of the fix, and a rule broken by its own order
+
+The pull request (#91) then had three reviewers.
+
+**Copilot** found that I had broken my own rule. A leftover absolute path was meant to be skipped, so that one stray entry could not lose the upload. But the loop checked for `..` before it checked for an absolute path, so `/Applications/Xcode.app/Contents/Dev/../Foo.h` aborted the whole upload. The rule was right and the order was wrong. The skip now comes first, and only relative names, the ones that are actually created, are checked for climbing out. Two regression checks were added, which brings the suite to **98 checks**. The script on `dev` before #91 fails **39** of them.
+
+That fix (`780bc0e`) came after Build 22, so Build 22 had not run the version that was merged. The next pull request build did: Build 26, 4m27s. Its iPhone 16 log shows 5 stand-in files and 0 skipped, pull request #91 with `CI_COMMIT` equal to the source commit `780bc0e`, target commit `0f55bb4`, and the upload queued with status 200. The other three simulators skipped.
+
+**Rowan** approved after running all 98 checks independently.
+
+**Quinn** approved with four notes for later, and one of them was a real bug in code everyone, me included, had treated as finished. `check_inputs` validates each value with `printf '%s' "$X" | grep -Eq '^...$'`, and `grep` matches line by line. A value with an embedded newline passes if any one of its lines matches: `printf 'v11.3.2\n../../evil'` passes the version check. The risk is low, since only the workflow settings and Xcode Cloud supply those values, and a bad version still has to match the pinned SHA-256. But the check says "must look like v11.3.2" and does not enforce it. That is #94, in Episode 4. The other three notes are polish, in #93 for later.
+
+Lesson for the essay: `^` and `$` anchor a line, not a string. A validation can look airtight in review and still be talked past.
+
+The pull request was merged as it stood, without these notes. Another push would have dismissed the approvals and cost another build, for no bug the pull request had introduced.
 
 ---
 
@@ -244,7 +260,9 @@ The same checklist also gained two README items from a closed cleanup issue: the
 | Pin the Codecov CLI to a version and hash | #83, `3027111` | Merged. The first run read the version and hash from the workflow environment (`Codecov CLI v11.3.2, from the workflow environment`) and the hash check passed |
 | Pin `xcresultparser`, drop Homebrew | #84, `e0a4bd0` (Build 16) | Merged. The log shows `xcresultparser 3.0.0, from the workflow environment`, the binary reporting version 3.0.0, 5 network files, and the upload queued with status 200. The script took 9.9 s |
 | Pull request build | #85, Build 17 (`bab220e`) | With the Pull Request Changes condition, the log shows pull request #85, `CI_COMMIT` equal to the source commit (`bab220e`), the target commit `e0a4bd0`, and `uploading as commit bab220e on branch feat/codecov-pull-request-commit, pull request #85`. Codecov posted a check on that commit ("Coverage not affected when comparing e0a4bd0...bab220e") and a comment on the pull request |
-| Hardened script, with local tests | #91, Build 22 (`88ad3e4`) | The pull request build ran it on Xcode Cloud: 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, upload queued with status 200. Locally: 92 checks pass, and the previous script fails 36 of them |
+| Hardened script, with local tests | #91, Build 22 (`88ad3e4`) | The pull request build ran it on Xcode Cloud: 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, upload queued with status 200. Locally at that commit: 92 checks pass, and the previous script fails 36 of them |
+| Absolute paths skipped before the `..` check (Copilot's finding) | #91, Build 26 (`780bc0e`) | The pull request build ran the merged version: 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, upload queued with status 200. Locally: 98 checks pass, and the script before #91 fails 39 |
+| Merge of #91 into `dev` | `7c03b0a` | Not yet seen. No Xcode Cloud check on the commit when these notes were written |
 
 ---
 
@@ -266,3 +284,7 @@ The same checklist also gained two README items from a closed cleanup issue: the
 - Whether creating the App Store Connect app record makes Xcode Cloud's product list work through the API. Not done: no app or product has been added yet.
 - Whether the crash logs in the other builds look the same as in Builds 3, 5 and 16.
 - Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).
+- Newlines pass the input checks (#94, a bug, in Episode 4).
+- Review polish: check the repository path before the downloads, count each file once, and small test gaps (#93, later).
+- Isolating `xcresultparser` beyond `env -u CODECOV_TOKEN`, deferred in #91. Revisit if the workflow gains more secrets. Stripping the whole environment might drop `DEVELOPER_DIR`.
+- Whether the push build for the #91 merge (`7c03b0a`) ran and uploaded.
