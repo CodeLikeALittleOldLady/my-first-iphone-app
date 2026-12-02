@@ -37,6 +37,8 @@ flowchart LR
 
 Apple documents this: "The source code isn't available when Xcode Cloud runs your tests in the second phase." We found it the hard way, by experiment, before reading it. Lesson for the essay: read the environment reference before debugging, not after.
 
+The logs show how little the test machine gets. The script runs as `/Volumes/workspace/repository/ci_scripts/ci_post_xcodebuild.sh`, with `ci_scripts/` at the root of the checkout folder. In our repository it lives at `photocleanup/ci_scripts/`, next to the Xcode project. Xcode Cloud copies it to the root on the test machine, and that one file is the "1 files visible" from the early uploads.
+
 What an upload contains, and which part was missing:
 
 | Piece | Xcode Cloud (rejected) | A Mac with the repo (accepted) |
@@ -107,7 +109,7 @@ I said Codecov would show the two app files at 6 of 6 lines, because uploads fro
 
 I told the issue that the workflow now tested on one simulator. The Codecov pages said otherwise: 8, 4 and 4 uploads for three commits. The Build 4 log I read showed one device, which was one of four. PR #78 uploads from one device only, chosen by `CI_TEST_DESTINATION_DEVICE_TYPE`. If that value is not what we expect, nothing uploads for that commit, so the device type is always logged.
 
-Result: the first merge to `dev` after the guard that was checked on Codecov (`d8bb1b9`, the merge of #80) shows "1 merged" under Coverage reports history, where earlier commits showed 4 or 8. CI passed. One upload implies the variable was set, because if it were empty every run would have uploaded. That holds unless the workflow's destinations were also cut to one, which I have not checked. The real value of `CI_TEST_DESTINATION_DEVICE_TYPE` has not been read from a log.
+Result: the first merge to `dev` after the guard that was checked on Codecov (`d8bb1b9`, the merge of #80) shows "1 merged" under Coverage reports history, where earlier commits showed 4 or 8. CI passed. The Xcode Cloud logs then showed the guard working on real values. The variable reads `iPhone 16` and the runtime `iOS 27.2`, so the default matched exactly. The `iPhone 16` run logged "is the uploading device" and went on to install the converter. The `iPhone 16 Pro` run logged "skipping device 'iPhone 16 Pro' (iOS 27.2). Only 'iPhone 16' uploads." and finished successfully.
 
 Per-file counts on that commit: `ContentView.swift` 4 of 4 and `PhotoCleanupApp.swift` 5 of 5. These match the report's own counts, which fits the explanation for 9 lines against 6 (hiccup 8). That explanation is still unconfirmed.
 
@@ -166,7 +168,7 @@ A small lesson from the same pages: Codecov's General settings page shows the re
 ## Open threads
 
 - Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
-- The real value of `CI_TEST_DESTINATION_DEVICE_TYPE`, read from a log (#78). One upload per commit is confirmed on Codecov.
+- Each Xcode Cloud run starts with "Auto-updating Homebrew..." before the converter installs. Setting `HOMEBREW_NO_AUTO_UPDATE=1` might save time. Not tried.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
 - Pin the downloaded tools and verify the Codecov binary's signature (#71). The checksum matched, and the signature was never checked.
