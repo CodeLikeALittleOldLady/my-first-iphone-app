@@ -209,11 +209,24 @@ upload_coverage() {
 
   # 5. Work out branch and PR. Pull request builds use different variables
   #    from branch builds.
+  #    Codecov matches a pull request by the commit it was made from. Apple documents
+  #    CI_PULL_REQUEST_SOURCE_COMMIT as that commit, "the same value as CI_COMMIT",
+  #    while the build tests it merged with the target branch. Prefer the source
+  #    commit when it is set, and log all three commits, so the log shows whether the
+  #    two values really agree and which one was uploaded.
   BRANCH="${CI_PULL_REQUEST_SOURCE_BRANCH:-$CI_BRANCH}"
+  UPLOAD_SHA="${CI_PULL_REQUEST_SOURCE_COMMIT:-$CI_COMMIT}"
   PR_ARGS=""
   if [ -n "$CI_PULL_REQUEST_NUMBER" ]; then
     PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
+    echo "Coverage upload: pull request #$CI_PULL_REQUEST_NUMBER, $CI_PULL_REQUEST_SOURCE_BRANCH into $CI_PULL_REQUEST_TARGET_BRANCH."
+    echo "Coverage upload:   CI_COMMIT=$CI_COMMIT"
+    echo "Coverage upload:   source commit=$CI_PULL_REQUEST_SOURCE_COMMIT, target commit=$CI_PULL_REQUEST_TARGET_COMMIT"
+    if [ -n "$CI_PULL_REQUEST_SOURCE_COMMIT" ] && [ "$CI_PULL_REQUEST_SOURCE_COMMIT" != "$CI_COMMIT" ]; then
+      echo "Coverage upload:   note: CI_COMMIT and the source commit differ. Uploading with the source commit."
+    fi
   fi
+  echo "Coverage upload: uploading as commit $UPLOAD_SHA on branch $BRANCH${CI_PULL_REQUEST_NUMBER:+, pull request #$CI_PULL_REQUEST_NUMBER}."
 
   # 6. Upload from the file list folder built in step 3c. Uploads run from
   #    ci_scripts/ and then from the repository root both listed only this
@@ -244,7 +257,7 @@ upload_coverage() {
       --token "$CODECOV_TOKEN" \
       --git-service github \
       --slug "$CODECOV_SLUG" \
-      --sha "$CI_COMMIT" \
+      --sha "$UPLOAD_SHA" \
       --branch "$BRANCH" \
       $PR_ARGS \
       --file "$WORK_DIR/coverage-relative.xml" \
