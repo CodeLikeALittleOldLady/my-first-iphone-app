@@ -52,6 +52,31 @@ else
   CLI_PIN_SOURCE="the workflow environment"
 fi
 
+# xcresultparser, which converts the result bundle, is pinned the same way. It is
+# downloaded as the prebuilt universal binary from the project's GitHub release
+# (no Homebrew, which compiled it from source on every run) and checked against its
+# SHA-256 before it runs. The default pair is the known good one. To use another
+# version without a pull request, set BOTH XCRESULTPARSER_VERSION (for example
+# 3.0.0, no leading v) and XCRESULTPARSER_SHA256 in the workflow's environment.
+# They are not secrets and must change together. To find the pair for a version:
+# download https://github.com/a7ex/xcresultparser/releases/download/<version>/xcresultparser,
+# read its hash with `shasum -a 256 xcresultparser`, and compare that with the
+# digest GitHub lists for that release asset. Once a new pair has been tried, put
+# it here. xcresultparser is third-party code, so it runs without CODECOV_TOKEN.
+DEFAULT_XCRESULTPARSER_VERSION="3.0.0"
+DEFAULT_XCRESULTPARSER_SHA256="83f60f088f316e3f02019264b291b2d945892fe350e1b04d0623428e31cde9fa"
+XCRP_PIN_PROBLEM=""
+if [ -z "$XCRESULTPARSER_VERSION" ] && [ -z "$XCRESULTPARSER_SHA256" ]; then
+  XCRESULTPARSER_VERSION="$DEFAULT_XCRESULTPARSER_VERSION"
+  XCRESULTPARSER_SHA256="$DEFAULT_XCRESULTPARSER_SHA256"
+  XCRP_PIN_SOURCE="the script default"
+elif [ -z "$XCRESULTPARSER_VERSION" ] || [ -z "$XCRESULTPARSER_SHA256" ]; then
+  XCRP_PIN_PROBLEM="set both XCRESULTPARSER_VERSION and XCRESULTPARSER_SHA256, or neither"
+  XCRP_PIN_SOURCE="the workflow environment"
+else
+  XCRP_PIN_SOURCE="the workflow environment"
+fi
+
 # 1. Only act on a test run that produced a result bundle.
 if [ "$CI_XCODEBUILD_ACTION" != "test-without-building" ]; then
   echo "Coverage upload: skipping ($CI_XCODEBUILD_ACTION has no coverage)."
@@ -91,24 +116,40 @@ stage_failed() {
 upload_coverage() {
   WORK_DIR="$(mktemp -d)" || { stage_failed "creating a temp directory"; return 1; }
 
-  # 2. Install the converter. Every Xcode Cloud run starts on a clean machine,
-  #    so this happens on each test run rather than once in ci_post_clone.sh.
-  #    Homebrew starts each run with "Auto-updating Homebrew...", which takes time we
-  #    do not need, so the first try skips it with HOMEBREW_NO_AUTO_UPDATE. If that
-  #    install fails, for example because the machine's index is stale, try once
-  #    more with the update allowed.
-  if ! command -v xcresultparser >/dev/null 2>&1; then
-    if ! ( export HOMEBREW_NO_AUTO_UPDATE=1; brew tap a7ex/homebrew-formulae && brew install xcresultparser ); then
-      echo "Coverage upload: installing without a Homebrew update failed, retrying with one."
-      brew tap a7ex/homebrew-formulae || { stage_failed "installing xcresultparser (brew tap)"; return 1; }
-      brew install xcresultparser || { stage_failed "installing xcresultparser (brew install)"; return 1; }
-    fi
+  # 2. Get the converter. Every Xcode Cloud run starts on a clean machine, so this
+  #    happens on each test run rather than once in ci_post_clone.sh. Download the
+  #    pinned release binary and check it against the pinned hash before it is made
+  #    executable. A mismatch stops the upload and nothing is run, and there is no
+  #    fallback to another version or to Homebrew, which would defeat the pin. Any
+  #    xcresultparser already on the machine is ignored on purpose. The values may
+  #    come from the workflow environment, so check their shape before they go into
+  #    a URL or a comparison.
+  [ -z "$XCRP_PIN_PROBLEM" ] || { echo "Coverage upload: $XCRP_PIN_PROBLEM."; stage_failed "reading the xcresultparser pin"; return 1; }
+  XCRESULTPARSER_SHA256="$(printf '%s' "$XCRESULTPARSER_SHA256" | tr 'A-F' 'a-f')"
+  printf '%s' "$XCRESULTPARSER_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Coverage upload: XCRESULTPARSER_VERSION must look like 3.0.0."; stage_failed "reading the xcresultparser pin"; return 1; }
+  printf '%s' "$XCRESULTPARSER_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "Coverage upload: XCRESULTPARSER_SHA256 must be 64 hex characters."; stage_failed "reading the xcresultparser pin"; return 1; }
+  echo "Coverage upload: xcresultparser $XCRESULTPARSER_VERSION, from $XCRP_PIN_SOURCE."
+  XCRESULTPARSER="$WORK_DIR/xcresultparser"
+  curl -sSfL -o "$XCRESULTPARSER" "https://github.com/a7ex/xcresultparser/releases/download/$XCRESULTPARSER_VERSION/xcresultparser" || { stage_failed "downloading xcresultparser $XCRESULTPARSER_VERSION"; return 1; }
+  XCRP_ACTUAL_SHA256="$(shasum -a 256 "$XCRESULTPARSER" | cut -d' ' -f1)" || { stage_failed "hashing the xcresultparser download"; return 1; }
+  if [ "$XCRP_ACTUAL_SHA256" != "$XCRESULTPARSER_SHA256" ]; then
+    echo "Coverage upload: xcresultparser $XCRESULTPARSER_VERSION does not match its pinned hash."
+    echo "Coverage upload:   expected $XCRESULTPARSER_SHA256"
+    echo "Coverage upload:   got      $XCRP_ACTUAL_SHA256"
+    stage_failed "verifying the xcresultparser download"
+    return 1
   fi
+  chmod +x "$XCRESULTPARSER" || { stage_failed "making xcresultparser executable"; return 1; }
+  # Run it once with no token in its environment. This logs the version it reports,
+  # and shows at once if the binary will not run on this machine.
+  XCRP_REPORTED="$(env -u CODECOV_TOKEN "$XCRESULTPARSER" --version 2>&1)" || { echo "Coverage upload: $XCRP_REPORTED"; stage_failed "running xcresultparser"; return 1; }
+  echo "Coverage upload: xcresultparser reports version $XCRP_REPORTED."
 
   # 3. Convert the .xcresult bundle to Cobertura XML.
   #    Test bundles are included here; codecov.yml ignores them.
   #    (xcresultparser's -t filter does not apply to Cobertura output.)
-  xcresultparser --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml" || { stage_failed "converting the result bundle"; return 1; }
+  #    The token is removed from its environment, since it is third-party code.
+  env -u CODECOV_TOKEN "$XCRESULTPARSER" --output-format cobertura "$CI_RESULT_BUNDLE_PATH" > "$WORK_DIR/coverage.xml" || { stage_failed "converting the result bundle"; return 1; }
 
   # 3b. Make the file paths repo-relative. xcresultparser writes absolute paths
   #     on the Xcode Cloud machine (/Volumes/workspace/repository/photocleanup/...),
