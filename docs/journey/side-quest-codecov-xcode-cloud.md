@@ -230,6 +230,18 @@ Lesson for the essay: `^` and `$` anchor a line, not a string. A validation can 
 
 The pull request was merged as it stood, without these notes. Another push would have dismissed the approvals and cost another build, for no bug the pull request had introduced.
 
+### 17. The GitHub route: an older Xcode, pins in settings, and a three-minute boot
+
+The GitHub Actions workflow (#95) took six runs, and three of them taught something.
+
+**The image's Xcode was older than mine.** The first run failed before any test: the `xcode-27` image defaults to Xcode 27.1, and the project's deployment target is iOS 27.2, which 27.1 cannot build. The workflow now selects Xcode 27.2. The finding behind it is bigger: nobody chose 27.2. Xcode set the deployment target to its own newest version when the project was created, and that number decides which iPhones can install the app at all. It is now a decision in #77.
+
+**The pins moved into repository variables, in two steps.** I first put the versions and the `xcresultparser` hash in the workflow file, so a pin change would be a reviewed commit. Alison had already created repository variables for them, to change a version without a pull request. Moving only the versions would not have done that, because a new version needs a new hash. So both moved, by choice: a pin change is now a settings edit with no history in the repository, and a wrong hash still stops the upload. The variable for the Codecov CLI's hash was deleted, because the Codecov action checks the CLI's GPG signature instead, which the Xcode Cloud script never did. The versions are checked as whole strings with `case`, so the newline bug from hiccup 16 (#94) was not copied.
+
+**A flaky first launch, explained.** One run failed: `testExample` timed out launching the app after 144 seconds, while `testLaunchPerformance` launched it fine later in the same run. Hiccup 2 had seen the same shape on Xcode Cloud and called it the environment. Booting the simulator in its own step showed why: a fresh simulator took about three minutes to boot on GitHub's machine, against 18 seconds on the Mac. The first launch had been racing an unfinished boot. With the boot done first, it passed in 31 seconds. The job got longer, about 14 minutes, but the time was being spent before too, inside the tests, where it sometimes caused the failure.
+
+Lesson for the essay: "the environment" is a hypothesis, not an answer. Giving the suspect its own step and its own timer turned a shrug into a number.
+
 ---
 
 ## Decisions made
