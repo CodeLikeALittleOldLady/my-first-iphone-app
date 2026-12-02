@@ -30,10 +30,17 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # Same pins as ci_post_xcodebuild.sh. Change them together with the script's.
-  XCRESULTPARSER_VERSION: "3.0.0"
+  # Tool versions come from repository variables (Settings > Secrets and
+  # variables > Actions > Variables), so they live in one place.
+  XCRESULTPARSER_VERSION: ${{ vars.XCRESULTPARSER_VERSION }}
+  CODECOV_CLI_VERSION: ${{ vars.CODECOV_CLI_VERSION }}
+  # The hash stays in this file on purpose. It is what decides which binary runs,
+  # so changing it takes a reviewed commit, not a settings edit. A new
+  # XCRESULTPARSER_VERSION without a matching hash here fails the hash check,
+  # which is the safe way to fail. (The XCRESULTPARSER_SHA256 variable is not read.)
+  # The Codecov CLI has no hash here: the Codecov action checks its GPG signature
+  # instead, so the CODECOV_CLI_SHA256 variable is not read either.
   XCRESULTPARSER_SHA256: "83f60f088f316e3f02019264b291b2d945892fe350e1b04d0623428e31cde9fa"
-  CODECOV_CLI_VERSION: "v11.3.2"
   # The image's default Xcode can lag behind (27.1 on the first run), and the
   # project's deployment target is iOS 27.2, which Xcode 27.1 cannot build. So the
   # Xcode version is chosen here, not left to the image.
@@ -53,6 +60,22 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+
+      - name: Check the tool versions
+        # Each value is matched as a whole string with case, not with grep, which
+        # matches line by line and would let a value with a newline through (#94).
+        run: |
+          case "$XCRESULTPARSER_VERSION" in
+            *[!0-9.]*|""|.*|*.|*..*) echo "::error::Repository variable XCRESULTPARSER_VERSION must look like 3.0.0, and is '$XCRESULTPARSER_VERSION'."; exit 1 ;;
+          esac
+          case "$CODECOV_CLI_VERSION" in
+            v*) REST="${CODECOV_CLI_VERSION#v}" ;;
+            *) REST="" ;;
+          esac
+          case "$REST" in
+            *[!0-9.]*|""|.*|*.|*..*) echo "::error::Repository variable CODECOV_CLI_VERSION must look like v11.3.2, and is '$CODECOV_CLI_VERSION'."; exit 1 ;;
+          esac
+          echo "xcresultparser $XCRESULTPARSER_VERSION and Codecov CLI $CODECOV_CLI_VERSION, from repository variables."
 
       - name: Show the toolchain and create the simulator
         # Logged so a difference from Xcode Cloud can be read from the run.
