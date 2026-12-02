@@ -95,7 +95,7 @@ So the file list changes the outcome, and the local config does not. The files-o
 
 Side effects worth remembering:
 - The CLI's default plugins wrote five `*.coverage.txt` files into the repo root on my Mac. `--plugin noop` stops that.
-- The token did not appear in the verbose logs we read. A dry run had suggested that, but it makes no network request, so the first real log needed reading to be sure.
+- The token did not appear in the verbose logs we read. A dry run had suggested that, but a dry run is not offline: it still contacts Codecov to create the commit (with dummy values it was refused) and only skips the final upload. So the first real log needed reading to be sure. An earlier note and pull request description said a dry run makes no network request. That was wrong.
 
 ### 7. The fix: stand-in files
 
@@ -202,6 +202,18 @@ Result: the documentation was right. `CI_COMMIT` equals the source commit, which
 
 Lesson for the essay: read the documentation, then run the thing. They can agree, and then the run is what you can cite.
 
+### 15. A review by another model, and a test that could not fail
+
+A second model reviewed `ci_post_xcodebuild.sh` and filed #88 with a checklist. I read each finding against the script before applying any of it. Nearly all were real: no timeouts on the downloads, the token on the CLI's command line, a pipeline that hid `shasum` failures and an empty file list, a path prefix treated as a pattern, and no input checks before the downloads. Two were handled differently. A leftover absolute path is skipped and counted, not rejected, so one stray entry does not lose the upload. And "isolate `xcresultparser` beyond `env -u CODECOV_TOKEN`", which the review itself marked for later, was left alone, because stripping the whole environment might drop `DEVELOPER_DIR` and make it read the bundle with the wrong Xcode.
+
+The review also asked for local tests, so there is now `scripts/test-ci-post-xcodebuild.sh`: 92 checks that run the real script against stand-in tools with no network. All 92 passed on the first run, which was the moment to doubt them. Run against the previous script, 32 failed, which was the point. But one check, "cleans up its temporary folder", had passed against the old script too. On macOS `mktemp -d` does not use `TMPDIR`, so the test was looking in a folder the script never used. A stand-in `mktemp` fixed it, and the old script then failed 36 checks.
+
+Lesson for the essay: a new test should be shown failing against the code it is meant to catch. A suite that passes at once may be checking nothing.
+
+The first real run was the pull request build for the change itself (Build 22). Its log shows the hardened script on Xcode Cloud: the file list with 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, and the upload queued with status 200.
+
+The same checklist also gained two README items from a closed cleanup issue: the background line (which said the author came from building for the web, when she comes from data engineering) and the Status line (which still said "No code yet"). Those are a separate pull request.
+
 ---
 
 ## Decisions made
@@ -232,6 +244,7 @@ Lesson for the essay: read the documentation, then run the thing. They can agree
 | Pin the Codecov CLI to a version and hash | #83, `3027111` | Merged. The first run read the version and hash from the workflow environment (`Codecov CLI v11.3.2, from the workflow environment`) and the hash check passed |
 | Pin `xcresultparser`, drop Homebrew | #84, `e0a4bd0` (Build 16) | Merged. The log shows `xcresultparser 3.0.0, from the workflow environment`, the binary reporting version 3.0.0, 5 network files, and the upload queued with status 200. The script took 9.9 s |
 | Pull request build | #85, Build 17 (`bab220e`) | With the Pull Request Changes condition, the log shows pull request #85, `CI_COMMIT` equal to the source commit (`bab220e`), the target commit `e0a4bd0`, and `uploading as commit bab220e on branch feat/codecov-pull-request-commit, pull request #85`. Codecov posted a check on that commit ("Coverage not affected when comparing e0a4bd0...bab220e") and a comment on the pull request |
+| Hardened script, with local tests | #91, Build 22 (`88ad3e4`) | The pull request build ran it on Xcode Cloud: 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, upload queued with status 200. Locally: 92 checks pass, and the previous script fails 36 of them |
 
 ---
 
