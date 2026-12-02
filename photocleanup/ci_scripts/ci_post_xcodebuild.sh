@@ -11,17 +11,22 @@
 # so only one simulator uploads (see CODECOV_UPLOAD_DEVICE below). That avoids N
 # uploads per commit and the question of how Codecov combines them.
 #
-# Coverage is best effort. Any failure after the early exits below (installing
-# the converter, converting, downloading the CLI, uploading) logs a warning
+# Coverage is best effort. Any failure after the early exits below (checking the
+# inputs, downloading and running the tools, converting, uploading) logs a warning
 # and lets the build pass, so a flaky tool download never turns a good build red.
 #
-# Required: a secret environment variable CODECOV_TOKEN in the workflow.
+# Required: a secret environment variable CODECOV_TOKEN in the workflow. The Codecov
+# CLI reads it from its environment, so it is never put on a command line.
 # Optional: CODECOV_SLUG (owner/repo) overrides the default below. The slug is
 # passed explicitly because the test machine may have no Git checkout to read
 # it from. It is not a secret.
 # Optional: CODECOV_UPLOAD_DEVICE is the simulator that uploads, matched exactly
 # against CI_TEST_DESTINATION_DEVICE_TYPE (for example "iPhone 16"). It is not a
-# secret. If that variable is empty, every run uploads rather than none.
+# secret. If CI_TEST_DESTINATION_DEVICE_TYPE is empty, every run uploads rather
+# than none.
+#
+# Tests for this script's own logic, with stand-in tools and no network, are in
+# scripts/test-ci-post-xcodebuild.sh. Run them after changing anything here.
 CODECOV_SLUG="${CODECOV_SLUG:-CodeLikeALittleOldLady/my-first-iphone-app}"
 CODECOV_UPLOAD_DEVICE="${CODECOV_UPLOAD_DEVICE:-iPhone 16}"
 
@@ -113,25 +118,75 @@ stage_failed() {
   return 1
 }
 
+# Download a file over HTTPS only, including after redirects, with limits so a
+# stalled connection cannot hold the build up. Usage: fetch_https OUTPUT_FILE URL
+fetch_https() {
+  curl -sSfL --proto '=https' --proto-redir '=https' --tlsv1.2 \
+    --connect-timeout 15 --max-time 120 --retry 2 --retry-delay 2 \
+    -o "$1" "$2"
+}
+
+# Print a file's SHA-256, and fail if shasum fails. Capturing shasum's own output
+# and trimming it in the shell, not in a pipe, keeps its exit code. Usage: sha256_of FILE
+sha256_of() {
+  _sha_out="$(shasum -a 256 "$1")" || return 1
+  printf '%s' "${_sha_out%% *}"
+}
+
+# Remove the temporary folder when the script ends, however it ends.
+cleanup_work_dir() {
+  if [ -n "$WORK_DIR" ] && [ "$WORK_DIR" != "/" ]; then
+    rm -rf "$WORK_DIR"
+  fi
+  return 0
+}
+
+# Check every input before anything is downloaded or converted. The pins and the
+# commit may come from the workflow environment, and they end up in URLs, in a
+# comparison and on a command line. Sets BRANCH, UPLOAD_SHA and PR_NUMBER.
+check_inputs() {
+  [ -z "$XCRP_PIN_PROBLEM" ] || { echo "Coverage upload: $XCRP_PIN_PROBLEM."; stage_failed "reading the xcresultparser pin"; return 1; }
+  XCRESULTPARSER_SHA256="$(printf '%s' "$XCRESULTPARSER_SHA256" | tr 'A-F' 'a-f')"
+  printf '%s' "$XCRESULTPARSER_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Coverage upload: XCRESULTPARSER_VERSION must look like 3.0.0."; stage_failed "reading the xcresultparser pin"; return 1; }
+  printf '%s' "$XCRESULTPARSER_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "Coverage upload: XCRESULTPARSER_SHA256 must be 64 hex characters."; stage_failed "reading the xcresultparser pin"; return 1; }
+
+  [ -z "$CLI_PIN_PROBLEM" ] || { echo "Coverage upload: $CLI_PIN_PROBLEM."; stage_failed "reading the Codecov CLI pin"; return 1; }
+  CODECOV_CLI_SHA256="$(printf '%s' "$CODECOV_CLI_SHA256" | tr 'A-F' 'a-f')"
+  printf '%s' "$CODECOV_CLI_VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Coverage upload: CODECOV_CLI_VERSION must look like v11.3.2."; stage_failed "reading the Codecov CLI pin"; return 1; }
+  printf '%s' "$CODECOV_CLI_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "Coverage upload: CODECOV_CLI_SHA256 must be 64 hex characters."; stage_failed "reading the Codecov CLI pin"; return 1; }
+
+  # Codecov matches a pull request by the commit it was made from. Apple documents
+  # CI_PULL_REQUEST_SOURCE_COMMIT as that commit, "the same value as CI_COMMIT",
+  # while the build tests it merged with the target branch. Prefer the source
+  # commit when it is set. Pull request builds use different variables from
+  # branch builds for the branch as well.
+  BRANCH="${CI_PULL_REQUEST_SOURCE_BRANCH:-$CI_BRANCH}"
+  UPLOAD_SHA="${CI_PULL_REQUEST_SOURCE_COMMIT:-$CI_COMMIT}"
+  PR_NUMBER="$CI_PULL_REQUEST_NUMBER"
+  printf '%s' "$UPLOAD_SHA" | grep -Eq '^[0-9a-f]{40}$' || { echo "Coverage upload: the commit to upload as must be 40 hex characters, and is '$UPLOAD_SHA'."; stage_failed "reading the commit"; return 1; }
+  [ -n "$BRANCH" ] || { echo "Coverage upload: no branch name (CI_BRANCH and CI_PULL_REQUEST_SOURCE_BRANCH are empty)."; stage_failed "reading the branch"; return 1; }
+  if [ -n "$PR_NUMBER" ]; then
+    printf '%s' "$PR_NUMBER" | grep -Eq '^[0-9]+$' || { echo "Coverage upload: the pull request number must be digits, and is '$PR_NUMBER'."; stage_failed "reading the pull request number"; return 1; }
+  fi
+  return 0
+}
+
 upload_coverage() {
+  check_inputs || return 1
+
   WORK_DIR="$(mktemp -d)" || { stage_failed "creating a temp directory"; return 1; }
+  trap cleanup_work_dir EXIT
 
   # 2. Get the converter. Every Xcode Cloud run starts on a clean machine, so this
   #    happens on each test run rather than once in ci_post_clone.sh. Download the
   #    pinned release binary and check it against the pinned hash before it is made
   #    executable. A mismatch stops the upload and nothing is run, and there is no
   #    fallback to another version or to Homebrew, which would defeat the pin. Any
-  #    xcresultparser already on the machine is ignored on purpose. The values may
-  #    come from the workflow environment, so check their shape before they go into
-  #    a URL or a comparison.
-  [ -z "$XCRP_PIN_PROBLEM" ] || { echo "Coverage upload: $XCRP_PIN_PROBLEM."; stage_failed "reading the xcresultparser pin"; return 1; }
-  XCRESULTPARSER_SHA256="$(printf '%s' "$XCRESULTPARSER_SHA256" | tr 'A-F' 'a-f')"
-  printf '%s' "$XCRESULTPARSER_VERSION" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Coverage upload: XCRESULTPARSER_VERSION must look like 3.0.0."; stage_failed "reading the xcresultparser pin"; return 1; }
-  printf '%s' "$XCRESULTPARSER_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "Coverage upload: XCRESULTPARSER_SHA256 must be 64 hex characters."; stage_failed "reading the xcresultparser pin"; return 1; }
+  #    xcresultparser already on the machine is ignored on purpose.
   echo "Coverage upload: xcresultparser $XCRESULTPARSER_VERSION, from $XCRP_PIN_SOURCE."
   XCRESULTPARSER="$WORK_DIR/xcresultparser"
-  curl -sSfL -o "$XCRESULTPARSER" "https://github.com/a7ex/xcresultparser/releases/download/$XCRESULTPARSER_VERSION/xcresultparser" || { stage_failed "downloading xcresultparser $XCRESULTPARSER_VERSION"; return 1; }
-  XCRP_ACTUAL_SHA256="$(shasum -a 256 "$XCRESULTPARSER" | cut -d' ' -f1)" || { stage_failed "hashing the xcresultparser download"; return 1; }
+  fetch_https "$XCRESULTPARSER" "https://github.com/a7ex/xcresultparser/releases/download/$XCRESULTPARSER_VERSION/xcresultparser" || { stage_failed "downloading xcresultparser $XCRESULTPARSER_VERSION"; return 1; }
+  XCRP_ACTUAL_SHA256="$(sha256_of "$XCRESULTPARSER")" || { stage_failed "hashing the xcresultparser download"; return 1; }
   if [ "$XCRP_ACTUAL_SHA256" != "$XCRESULTPARSER_SHA256" ]; then
     echo "Coverage upload: xcresultparser $XCRESULTPARSER_VERSION does not match its pinned hash."
     echo "Coverage upload:   expected $XCRESULTPARSER_SHA256"
@@ -157,8 +212,13 @@ upload_coverage() {
   #     Stripping the checkout prefix here leaves paths like
   #     photocleanup/photocleanup/UI/ContentView.swift. The default is the
   #     prefix seen in a real report; CI_PRIMARY_REPOSITORY_PATH is used when set.
+  #     The prefix is taken literally, not as a pattern, and only filename="..."
+  #     attributes are rewritten.
   REPO_ROOT="${CI_PRIMARY_REPOSITORY_PATH:-/Volumes/workspace/repository}"
-  sed "s#${REPO_ROOT}/##g" "$WORK_DIR/coverage.xml" > "$WORK_DIR/coverage-relative.xml" || { stage_failed "making coverage paths repo-relative"; return 1; }
+  while [ "${REPO_ROOT%/}" != "$REPO_ROOT" ]; do REPO_ROOT="${REPO_ROOT%/}"; done
+  [ -n "$REPO_ROOT" ] || { echo "Coverage upload: the repository path is empty or only slashes."; stage_failed "reading the repository path"; return 1; }
+  REPO_ROOT_PATTERN="$(printf '%s' "$REPO_ROOT" | sed 's/[][\.*^$#]/\\&/g')"
+  sed "s#filename=\"${REPO_ROOT_PATTERN}/#filename=\"#g" "$WORK_DIR/coverage.xml" > "$WORK_DIR/coverage-relative.xml" || { stage_failed "making coverage paths repo-relative"; return 1; }
   # If any file name is still absolute, the rewrite did not match. Say so, so the log shows why.
   if grep -q 'filename="/' "$WORK_DIR/coverage-relative.xml"; then
     echo "Coverage upload: warning, absolute paths remain after the rewrite."
@@ -174,30 +234,40 @@ upload_coverage() {
   #     The report already names the real repository files, so create an empty
   #     stand-in for each one and upload from that folder. Codecov reads the real
   #     source from GitHub. The CLI counts empty files in the list.
+  #     The names go to a file first, and the loop reads that file, so no exit
+  #     code is lost in a pipe, and an empty list is an error and not a quiet success.
   NETWORK_DIR="$WORK_DIR/network"
   mkdir -p "$NETWORK_DIR" || { stage_failed "creating the file list folder"; return 1; }
-  grep -o 'filename="[^"]*"' "$WORK_DIR/coverage-relative.xml" \
-    | sed 's/^filename="//; s/"$//' \
-    | while read -r f; do
-        # File names come from the report. Refuse any that climb out of the folder.
-        case "/$f/" in
-          */../*) exit 1 ;;
-        esac
-        mkdir -p "$NETWORK_DIR/$(dirname "$f")" && : > "$NETWORK_DIR/$f" || exit 1
-      done || { stage_failed "building the file list"; return 1; }
+  grep -o 'filename="[^"]*"' "$WORK_DIR/coverage-relative.xml" > "$WORK_DIR/filenames.raw"
+  [ $? -le 1 ] || { stage_failed "reading file names from the coverage report"; return 1; }
+  sed 's/^filename="//; s/"$//' "$WORK_DIR/filenames.raw" > "$WORK_DIR/filenames.txt" || { stage_failed "reading file names from the coverage report"; return 1; }
+  [ -s "$WORK_DIR/filenames.txt" ] || { echo "Coverage upload: the coverage report names no files."; stage_failed "finding file names in the coverage report"; return 1; }
+  MADE=0; SKIPPED=0
+  while IFS= read -r f; do
+    # An empty name, or one still absolute after the rewrite, is not a repository
+    # file. Skip it, and count it, so one stray entry does not lose the whole upload.
+    # This comes first: a skipped path is never created, so a ".." inside it cannot
+    # climb out of anything, and must not cost the upload either.
+    case "$f" in
+      ""|/*) SKIPPED=$((SKIPPED + 1)); continue ;;
+    esac
+    # File names come from the report. Refuse any relative one that would climb out
+    # of the folder it is about to be created in.
+    case "/$f/" in
+      */../*) echo "Coverage upload: the report names a path that climbs out of the repository: $f"; stage_failed "building the file list"; return 1 ;;
+    esac
+    mkdir -p "$NETWORK_DIR/$(dirname "$f")" && : > "$NETWORK_DIR/$f" || { stage_failed "building the file list"; return 1; }
+    MADE=$((MADE + 1))
+  done < "$WORK_DIR/filenames.txt"
+  echo "Coverage upload: file list has $MADE stand-in files, and $SKIPPED skipped (empty or absolute paths)."
+  [ "$MADE" -gt 0 ] || { echo "Coverage upload: none of the file names in the report is a repository path."; stage_failed "building the file list"; return 1; }
 
   # 4. Download the pinned Codecov CLI and check it against the pinned hash before
   #    it is made executable. A mismatch stops the upload and nothing is run. There
   #    is no fallback to a newer version, because that would defeat the pin.
-  #    The values may come from the workflow environment, so check their shape
-  #    before they go into a URL or a comparison.
-  [ -z "$CLI_PIN_PROBLEM" ] || { echo "Coverage upload: $CLI_PIN_PROBLEM."; stage_failed "reading the Codecov CLI pin"; return 1; }
-  CODECOV_CLI_SHA256="$(printf '%s' "$CODECOV_CLI_SHA256" | tr 'A-F' 'a-f')"
-  printf '%s' "$CODECOV_CLI_VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Coverage upload: CODECOV_CLI_VERSION must look like v11.3.2."; stage_failed "reading the Codecov CLI pin"; return 1; }
-  printf '%s' "$CODECOV_CLI_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "Coverage upload: CODECOV_CLI_SHA256 must be 64 hex characters."; stage_failed "reading the Codecov CLI pin"; return 1; }
   echo "Coverage upload: Codecov CLI $CODECOV_CLI_VERSION, from $CLI_PIN_SOURCE."
-  curl -sSfL -o "$WORK_DIR/codecov" "https://cli.codecov.io/$CODECOV_CLI_VERSION/macos/codecov" || { stage_failed "downloading the Codecov CLI $CODECOV_CLI_VERSION"; return 1; }
-  CLI_ACTUAL_SHA256="$(shasum -a 256 "$WORK_DIR/codecov" | cut -d' ' -f1)" || { stage_failed "hashing the Codecov CLI download"; return 1; }
+  fetch_https "$WORK_DIR/codecov" "https://cli.codecov.io/$CODECOV_CLI_VERSION/macos/codecov" || { stage_failed "downloading the Codecov CLI $CODECOV_CLI_VERSION"; return 1; }
+  CLI_ACTUAL_SHA256="$(sha256_of "$WORK_DIR/codecov")" || { stage_failed "hashing the Codecov CLI download"; return 1; }
   if [ "$CLI_ACTUAL_SHA256" != "$CODECOV_CLI_SHA256" ]; then
     echo "Coverage upload: Codecov CLI $CODECOV_CLI_VERSION does not match its pinned hash."
     echo "Coverage upload:   expected $CODECOV_CLI_SHA256"
@@ -207,26 +277,18 @@ upload_coverage() {
   fi
   chmod +x "$WORK_DIR/codecov" || { stage_failed "making the Codecov CLI executable"; return 1; }
 
-  # 5. Work out branch and PR. Pull request builds use different variables
-  #    from branch builds.
-  #    Codecov matches a pull request by the commit it was made from. Apple documents
-  #    CI_PULL_REQUEST_SOURCE_COMMIT as that commit, "the same value as CI_COMMIT",
-  #    while the build tests it merged with the target branch. Prefer the source
-  #    commit when it is set, and log all three commits, so the log shows whether the
-  #    two values really agree and which one was uploaded.
-  BRANCH="${CI_PULL_REQUEST_SOURCE_BRANCH:-$CI_BRANCH}"
-  UPLOAD_SHA="${CI_PULL_REQUEST_SOURCE_COMMIT:-$CI_COMMIT}"
-  PR_ARGS=""
-  if [ -n "$CI_PULL_REQUEST_NUMBER" ]; then
-    PR_ARGS="--pr $CI_PULL_REQUEST_NUMBER"
-    echo "Coverage upload: pull request #$CI_PULL_REQUEST_NUMBER, $CI_PULL_REQUEST_SOURCE_BRANCH into $CI_PULL_REQUEST_TARGET_BRANCH."
+  # 5. Say what is about to be uploaded, and as what. For a pull request build, log
+  #    all three commits, so the log shows whether CI_COMMIT and the source commit
+  #    really agree and which one was uploaded.
+  if [ -n "$PR_NUMBER" ]; then
+    echo "Coverage upload: pull request #$PR_NUMBER, $CI_PULL_REQUEST_SOURCE_BRANCH into $CI_PULL_REQUEST_TARGET_BRANCH."
     echo "Coverage upload:   CI_COMMIT=$CI_COMMIT"
     echo "Coverage upload:   source commit=$CI_PULL_REQUEST_SOURCE_COMMIT, target commit=$CI_PULL_REQUEST_TARGET_COMMIT"
     if [ -n "$CI_PULL_REQUEST_SOURCE_COMMIT" ] && [ "$CI_PULL_REQUEST_SOURCE_COMMIT" != "$CI_COMMIT" ]; then
       echo "Coverage upload:   note: CI_COMMIT and the source commit differ. Uploading with the source commit."
     fi
   fi
-  echo "Coverage upload: uploading as commit $UPLOAD_SHA on branch $BRANCH${CI_PULL_REQUEST_NUMBER:+, pull request #$CI_PULL_REQUEST_NUMBER}."
+  echo "Coverage upload: uploading as commit $UPLOAD_SHA on branch $BRANCH${PR_NUMBER:+, pull request #$PR_NUMBER}."
 
   # 6. Upload from the file list folder built in step 3c. Uploads run from
   #    ci_scripts/ and then from the repository root both listed only this
@@ -241,27 +303,32 @@ upload_coverage() {
   #    therefore differ between upload routes. The test files in the report are
   #    removed by the ignore rules in codecov.yml.
   #    Slug, commit and branch are passed explicitly, so nothing is read from Git.
+  #    The arguments are built with set --, so each stays one word whatever it holds.
+  #    CODECOV_TOKEN is not an argument: the CLI reads it from its environment, so it
+  #    is not in the process list or in the verbose log.
+  #    -v is a global option, so it goes before the subcommand. It logs what the CLI
+  #    does, which is the only way to see more than Codecov's generic rejection.
+  #    --network-root-folder says where the file list starts. Its default is the
+  #    current directory; it is passed explicitly so the log shows the intent.
+  #    --fail-on-error makes an upload error exit non-zero. Without it the
+  #    "uploading to Codecov failed" message may never print. The build still passes.
+  set -- -v upload-process \
+    --fail-on-error \
+    --network-root-folder "$NETWORK_DIR" \
+    --git-service github \
+    --slug "$CODECOV_SLUG" \
+    --sha "$UPLOAD_SHA" \
+    --branch "$BRANCH"
+  if [ -n "$PR_NUMBER" ]; then
+    set -- "$@" --pr "$PR_NUMBER"
+  fi
+  set -- "$@" --file "$WORK_DIR/coverage-relative.xml" --disable-search
   (
     cd "$NETWORK_DIR" || exit 1
     # Log what the CLI will see, so a rejected upload can be diagnosed from the log.
-    echo "Coverage upload: running from $(pwd), $(find . -type f -not -path './.git/*' | wc -l | tr -d ' ') files visible."
-    # -v is a global option, so it goes before the subcommand. It logs what the CLI
-    #    does, which is the only way to see more than Codecov's generic rejection.
-    # --network-root-folder says where the file list starts. Its default is the
-    #    current directory; it is passed explicitly so the log shows the intent.
-    # --fail-on-error makes an upload error exit non-zero. Without it the
-    #    "uploading to Codecov failed" message may never print. The build still passes.
-    "$WORK_DIR/codecov" -v upload-process \
-      --fail-on-error \
-      --network-root-folder "$NETWORK_DIR" \
-      --token "$CODECOV_TOKEN" \
-      --git-service github \
-      --slug "$CODECOV_SLUG" \
-      --sha "$UPLOAD_SHA" \
-      --branch "$BRANCH" \
-      $PR_ARGS \
-      --file "$WORK_DIR/coverage-relative.xml" \
-      --disable-search
+    echo "Coverage upload: running from $(pwd), $(find . -type f | wc -l | tr -d ' ') files visible."
+    export CODECOV_TOKEN
+    "$WORK_DIR/codecov" "$@"
   ) || { stage_failed "uploading to Codecov"; return 1; }
 }
 
