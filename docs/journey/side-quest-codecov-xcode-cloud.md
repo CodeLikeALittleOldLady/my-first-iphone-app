@@ -144,14 +144,53 @@ Matching builds to commits: Builds 10 and 11 show 0s of usage because GitHub mar
 
 What I read from that:
 - The clear drop, about a minute of usage, came with the one-simulator guard (#78), which removed three converter installs and uploads.
-- #82's own effect is small and not isolated. Against #79 the wall-clock is 18 seconds shorter. Against Build 13 the usage is 30 seconds lower, but Build 12 was 10 seconds lower than Build 14. Each figure is one sample, and #80's 7m33s shows how far a build can vary by itself.
-- The way to isolate it is the duration of the "Run ci_post_xcodebuild.sh script" step in the `iPhone 16` run, in Build 14 against Build 12 or 13. That has not been compared yet.
+- #82's own effect looks small in these figures. Against #79 the wall-clock is 18 seconds shorter. Against Build 13 the usage is 30 seconds lower, but Build 12 was 10 seconds lower than Build 14. Each figure is one sample, and #80's 7m33s shows how far a build can vary by itself.
+- To isolate it, I measured the script itself, once the logs could be read directly (hiccup 13).
+
+The script's own time, from the first to the last timestamp in `ci_post_xcodebuild.log`, in the `iPhone 16` run:
+
+| Build | Change | Script time |
+|---|---|---|
+| 12 (#79) | one-simulator guard, Homebrew update on | 17.4 s |
+| 13 (#80) | same | 16.9 s |
+| 14 (#82) | Homebrew update skipped | 15.3 s |
+| 15 (#83) | Codecov CLI pinned | 16.6 s |
+| 16 (#84) | `xcresultparser` pinned, no Homebrew | 9.9 s |
+
+- #82 saved about 1.6 to 2 seconds. #84 saved about 5.5 to 7.5 seconds, roughly 40%. The CLI pin cost nothing measurable (1.3 s more is within the noise).
+- The script takes 10 to 17 seconds inside a build of about 4 to 5 minutes, so these changes are more about tidiness and a known toolchain than about total time.
+- The drop of about a minute of compute usage with the guard (#78) fits three fewer runs of the script at about 15 seconds each, roughly 45 seconds. That is my inference.
+- Each figure is one sample.
 
 Usage and wall-clock measure different things. Usage is billed compute, added up across the machines a build uses. Wall-clock is how long the check took, including any wait.
 
 What the Xcode Cloud Usage page shows (2026-12-01): an allowance of 25 hours, resetting on Dec 30 at 11:06 PM. 2h 12m used, which is 9%, over 14 builds. 22h 48m available. At about 12.5 minutes a build, that is roughly 109 more builds this period. That figure is my arithmetic, not Apple's. Every merge to `dev` costs a build, and a dozen builds in a day, as on this one, would use the allowance in under ten days.
 
 Lesson for the essay: one number per build is not a measurement. Look for the narrow thing that changed, and a step's own duration, before saying a change made a difference.
+
+### 13. The crash logs were never ours, and I could not read any log until Build 16
+
+For sixteen builds the logs lived behind App Store Connect pages, and the work went on from screenshots and downloaded bundles. Four "crash log" artifacts showed up from Build 3 on and stayed unread. Author's note: access for the assistant was set up at Build 16, and it was looking at a build log that made the case for it.
+
+How access works: an App Store Connect API key (a team key, with the least powerful role that appeared to fit; which role was used is not recorded here). The private key sits outside every repository, readable only by its owner, and is never pasted anywhere. A small helper signs a token that lasts ten minutes and sends only GET requests. The Issuer ID and Key ID are not secrets. The private key is.
+
+Finding a build: GitHub's check run for an Xcode Cloud build links to it, and the link holds the build run's ID (`.../ci/builds/<id>/action/<id>`). The commit gives the check run, the check run gives the ID, and the ID gives the logs. The API's own product list came back empty, and so did its app list. The same link shows `apps//`, an empty app ID, which fits there being no App Store Connect app record yet. That cause is a guess. Reading by ID works regardless.
+
+Two small mistakes of mine worth keeping, because both hide the thing you want:
+- A listing returns only its first page. The first request showed six artifacts and left out the `iPhone 16` log, which was the one we needed. Ask for more per page.
+- `curl` treats square brackets in a URL as a pattern, so a query like `fields[apps]=name` fails with no useful message unless you pass `-g`.
+
+What the crash logs said. 80 to 103 reports per build, in four bundles (one per simulator), from Builds 3, 5 and 16:
+
+| Build | Reports | Mention our app or tests | Largest group |
+|---|---|---|---|
+| 3 | 87 | 0 | `KonaSynthesizer`, 77 |
+| 5 | 103 | 0 | `KonaSynthesizer`, 88 |
+| 16 | 80 | 0 | `KonaSynthesizer`, 69 |
+
+- `KonaSynthesizer` aborts at start with "Library missing". The next groups are traps in `AppIntentsLiveEntityService` and `SettingsSearchReindexService`, and a few system services killed because they took too long to stop at shutdown.
+- All of it is the simulator's own system services on Apple's machine. It was present from Build 3, before any of our script changes, so it is the environment's noise and not our code. I checked three builds, not all sixteen.
+- None of the 80 to 103 reports in each build contains the app's name, the test targets, or the bundle ID.
 
 ---
 
@@ -177,8 +216,9 @@ Lesson for the essay: one number per build is not a measurement. Look for the na
 | Comment fix | #76 | Merged |
 | One simulator uploads | #78, `097eb4d` | Merged. The next checked commit, `d8bb1b9`, has one upload on Codecov, where earlier commits had 4 or 8 |
 | Branch Context changed from `main` to `dev` | Codecov setting, no commit | Repo listed as active |
-| Skip Homebrew auto-update | #82, `3152901` (Build 14) | Merged. 4m30s wall-clock against 4m48s for #79. Effect not isolated |
-| Pin the Codecov CLI to a version and hash | #83, `3027111` | Merged. The first run read the version and hash from the workflow environment (`Codecov CLI v11.3.2, from the workflow environment`) and the hash check passed. Whether Codecov accepted that commit is not yet checked |
+| Skip Homebrew auto-update | #82, `3152901` (Build 14) | Merged. The script took 15.3 s against 16.9 to 17.4 s before, about 2 s less |
+| Pin the Codecov CLI to a version and hash | #83, `3027111` | Merged. The first run read the version and hash from the workflow environment (`Codecov CLI v11.3.2, from the workflow environment`) and the hash check passed |
+| Pin `xcresultparser`, drop Homebrew | #84, `e0a4bd0` (Build 16) | Merged. The log shows `xcresultparser 3.0.0, from the workflow environment`, the binary reporting version 3.0.0, 5 network files, and the upload queued with status 200. The script took 9.9 s |
 
 ---
 
@@ -195,9 +235,9 @@ Lesson for the essay: one number per build is not a measurement. Look for the na
 ## Open threads
 
 - Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
-- How much skipping the Homebrew update saved (#82). Compare the "Run ci_post_xcodebuild.sh script" step in the `iPhone 16` run, Build 14 against Build 12 or 13.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
-- Pinning the downloaded tools (#71). The Codecov CLI pin is in #83, merged and working from the workflow environment. `xcresultparser` is not pinned: Homebrew builds it from source on every run, and the 3.0.0 release has a prebuilt universal binary that could be pinned instead. The Codecov signature was never checked, only the hash.
-- The Build 3 crash logs.
+- Both downloaded tools are pinned (#83 and #84) by version and hash, from the workflow environment. The Codecov signature was never checked, only the hash.
+- Whether creating the App Store Connect app record makes Xcode Cloud's product list work through the API. Not done: no app or product has been added yet.
+- Whether the crash logs in the other builds look the same as in Builds 3, 5 and 16.
 - Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).
