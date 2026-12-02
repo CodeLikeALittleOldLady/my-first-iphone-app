@@ -192,6 +192,16 @@ What the crash logs said. 80 to 103 reports per build, in four bundles (one per 
 - All of it is the simulator's own system services on Apple's machine. It was present from Build 3, before any of our script changes, so it is the environment's noise and not our code. I checked three builds, not all sixteen.
 - None of the 80 to 103 reports in each build contains the app's name, the test targets, or the bundle ID.
 
+### 14. Closing an item on documentation is not testing it
+
+The open question was whether `$CI_COMMIT` is the pull request's head commit. Apple's Environment variable reference answers it: `CI_PULL_REQUEST_SOURCE_COMMIT` is "the same value as `CI_COMMIT`". I ticked the item closed on that. It was not what was wanted. The work was to run it.
+
+Running it took three things: a Pull Request Changes start condition on the workflow, an update to a pull request so the condition fires (the pull requests opened before it existed built nothing), and the script logging the commits, so the log showed the answer and not an assumption. One more thing to know: the first attempt enabled a manual start for pull requests, which lets you start a build of one by hand but never starts one on its own. The automatic condition is a separate entry.
+
+Result: the documentation was right. `CI_COMMIT` equals the source commit, which is the pull request's head, and Codecov attached the upload to the pull request. The difference is that it is now observed and not read.
+
+Lesson for the essay: read the documentation, then run the thing. They can agree, and then the run is what you can cite.
+
 ---
 
 ## Decisions made
@@ -201,7 +211,7 @@ What the crash logs said. 80 to 103 reports per build, in four bundles (one per 
 - The script treats everything after the early exits as best effort, so a flaky tool download never turns a green build red.
 - `manifest.json` stays uncommitted. The build does not need it.
 - Debug without burning commits: once a commit is rejected, move the experiments off the CI system.
-- Uploads happen on merges to `dev` only. Pull request builds are not enabled.
+- Uploads happen on merges to `dev` and on pull request builds. A Pull Request Changes start condition (source any branch, target `dev`, auto-cancel on) was added on 2026-12-01. Each update to a pull request now runs a build, about 12.5 minutes of compute, so the allowance matters more.
 - Merges are merge commits, so each pull request's own commit messages stay in the history. The one vague message, "Codecov changes" inside #70, is left as it is, because changing it would mean rewriting history.
 
 ---
@@ -221,6 +231,7 @@ What the crash logs said. 80 to 103 reports per build, in four bundles (one per 
 | Skip Homebrew auto-update | #82, `3152901` (Build 14) | Merged. The script took 15.3 s against 16.9 to 17.4 s before, about 2 s less |
 | Pin the Codecov CLI to a version and hash | #83, `3027111` | Merged. The first run read the version and hash from the workflow environment (`Codecov CLI v11.3.2, from the workflow environment`) and the hash check passed |
 | Pin `xcresultparser`, drop Homebrew | #84, `e0a4bd0` (Build 16) | Merged. The log shows `xcresultparser 3.0.0, from the workflow environment`, the binary reporting version 3.0.0, 5 network files, and the upload queued with status 200. The script took 9.9 s |
+| Pull request build | #85, Build 17 (`bab220e`) | With the Pull Request Changes condition, the log shows pull request #85, `CI_COMMIT` equal to the source commit (`bab220e`), the target commit `e0a4bd0`, and `uploading as commit bab220e on branch feat/codecov-pull-request-commit, pull request #85`. Codecov posted a check on that commit ("Coverage not affected when comparing e0a4bd0...bab220e") and a comment on the pull request |
 
 ---
 
@@ -236,7 +247,6 @@ What the crash logs said. 80 to 103 reports per build, in four bundles (one per 
 
 ## Open threads
 
-- Whether Codecov attaches a pull request build's results to the pull request. Apple documents `CI_PULL_REQUEST_SOURCE_COMMIT` as "the same value as `CI_COMMIT`", and says the build tests the merge of that commit with the target. So the SHA the script uploads with is the pull request's head. Not verified in practice: this workflow starts only on changes to `dev`, so none of our pull requests has had a build (the heads of #80, #82, #83 and #84 have no Xcode Cloud check). Trying it needs a Pull Request start condition on the workflow, and each build would use about 12.5 minutes of the compute allowance.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
 - Both downloaded tools are pinned (#83 and #84) by version and hash, from the workflow environment. The Codecov signature was never checked, only the hash.
