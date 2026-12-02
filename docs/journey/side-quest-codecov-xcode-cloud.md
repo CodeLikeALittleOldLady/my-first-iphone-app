@@ -178,7 +178,7 @@ Lesson for the essay: one number per build is not a measurement. Look for the na
 | One simulator uploads | #78, `097eb4d` | Merged. The next checked commit, `d8bb1b9`, has one upload on Codecov, where earlier commits had 4 or 8 |
 | Branch Context changed from `main` to `dev` | Codecov setting, no commit | Repo listed as active |
 | Skip Homebrew auto-update | #82, `3152901` (Build 14) | Merged. 4m30s wall-clock against 4m48s for #79. Effect not isolated |
-| Pin the Codecov CLI to a version and hash | #83 | Open. The version can be overridden from the workflow environment |
+| Pin the Codecov CLI to a version and hash | #83, `3027111` | Merged. The first run read the version and hash from the workflow environment (`Codecov CLI v11.3.2, from the workflow environment`) and the hash check passed. Whether Codecov accepted that commit is not yet checked |
 
 ---
 
@@ -198,6 +198,6 @@ Lesson for the essay: one number per build is not a measurement. Look for the na
 - How much skipping the Homebrew update saved (#82). Compare the "Run ci_post_xcodebuild.sh script" step in the `iPhone 16` run, Build 14 against Build 12 or 13.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
-- Pinning the downloaded tools (#71). The Codecov CLI pin is in #83, open. `xcresultparser` is not pinned: Homebrew builds it from source on every run, and the 3.0.0 release has a prebuilt universal binary that could be pinned instead. The Codecov signature was never checked, only the hash.
+- Pinning the downloaded tools (#71). The Codecov CLI pin is in #83, merged and working from the workflow environment. `xcresultparser` is not pinned: Homebrew builds it from source on every run, and the 3.0.0 release has a prebuilt universal binary that could be pinned instead. The Codecov signature was never checked, only the hash.
 - The Build 3 crash logs.
 - Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).
