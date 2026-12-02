@@ -66,9 +66,16 @@ upload_coverage() {
 
   # 2. Install the converter. Every Xcode Cloud run starts on a clean machine,
   #    so this happens on each test run rather than once in ci_post_clone.sh.
+  #    Homebrew starts each run with "Auto-updating Homebrew...", which takes time we
+  #    do not need, so the first try skips it with HOMEBREW_NO_AUTO_UPDATE. If that
+  #    install fails, for example because the machine's index is stale, try once
+  #    more with the update allowed.
   if ! command -v xcresultparser >/dev/null 2>&1; then
-    brew tap a7ex/homebrew-formulae || { stage_failed "installing xcresultparser (brew tap)"; return 1; }
-    brew install xcresultparser || { stage_failed "installing xcresultparser (brew install)"; return 1; }
+    if ! ( export HOMEBREW_NO_AUTO_UPDATE=1; brew tap a7ex/homebrew-formulae && brew install xcresultparser ); then
+      echo "Coverage upload: installing without a Homebrew update failed, retrying with one."
+      brew tap a7ex/homebrew-formulae || { stage_failed "installing xcresultparser (brew tap)"; return 1; }
+      brew install xcresultparser || { stage_failed "installing xcresultparser (brew install)"; return 1; }
+    fi
   fi
 
   # 3. Convert the .xcresult bundle to Cobertura XML.
