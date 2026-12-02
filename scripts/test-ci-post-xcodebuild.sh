@@ -297,6 +297,18 @@ run absolute-left-over
 expect "an absolute path outside the repo is skipped and counted" out_has "1 skipped (empty or absolute paths)"
 expect "  the repository file is still listed" cli_has "FILE: ./photocleanup/Good.swift"
 expect_not "  and no Applications folder is made" cli_has "FILE: ./Applications"
+# An absolute path outside the repo is skipped even when it contains "..": it is never
+# created, so the ".." cannot climb out of anything, and it must not sink the upload.
+xml_with "photocleanup/Good.swift" "/Applications/Xcode.app/Contents/Dev/../Foo.h"
+run absolute-with-dotdot
+expect "an outside absolute path containing .. is skipped, not fatal" out_has "1 skipped (empty or absolute paths)"
+expect_not "  and does not abort the upload with a traversal error" out_has "climbs out of the repository"
+expect "  and the repository file is still uploaded" cli_has "FILE: ./photocleanup/Good.swift"
+expect_not "  and nothing is created for the outside path" cli_has "FILE: ./Applications"
+xml_with "photocleanup/Good.swift" "photocleanup/../../Escape.swift"
+run relative-with-dotdot
+expect "a relative path that climbs out is still refused" out_has "climbs out of the repository"
+expect_not "  and nothing is uploaded" ran_cli
 echo '<coverage><class filename="/Applications/Xcode.app/Foo.h"/></coverage>' > "$ROOT/report.xml"
 run only-absolute
 expect "a report with only outside paths is an error" out_has "none of the file names in the report is a repository path"

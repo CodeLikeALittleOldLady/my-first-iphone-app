@@ -244,14 +244,17 @@ upload_coverage() {
   [ -s "$WORK_DIR/filenames.txt" ] || { echo "Coverage upload: the coverage report names no files."; stage_failed "finding file names in the coverage report"; return 1; }
   MADE=0; SKIPPED=0
   while IFS= read -r f; do
-    # File names come from the report. Refuse any that climb out of the folder.
-    case "/$f/" in
-      */../*) echo "Coverage upload: the report names a path that climbs out of the repository: $f"; stage_failed "building the file list"; return 1 ;;
-    esac
     # An empty name, or one still absolute after the rewrite, is not a repository
     # file. Skip it, and count it, so one stray entry does not lose the whole upload.
+    # This comes first: a skipped path is never created, so a ".." inside it cannot
+    # climb out of anything, and must not cost the upload either.
     case "$f" in
       ""|/*) SKIPPED=$((SKIPPED + 1)); continue ;;
+    esac
+    # File names come from the report. Refuse any relative one that would climb out
+    # of the folder it is about to be created in.
+    case "/$f/" in
+      */../*) echo "Coverage upload: the report names a path that climbs out of the repository: $f"; stage_failed "building the file list"; return 1 ;;
     esac
     mkdir -p "$NETWORK_DIR/$(dirname "$f")" && : > "$NETWORK_DIR/$f" || { stage_failed "building the file list"; return 1; }
     MADE=$((MADE + 1))
