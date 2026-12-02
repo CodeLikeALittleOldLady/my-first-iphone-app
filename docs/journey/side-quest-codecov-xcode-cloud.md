@@ -201,6 +201,8 @@ What the crash logs said. 80 to 103 reports per build, in four bundles (one per 
 - The script treats everything after the early exits as best effort, so a flaky tool download never turns a green build red.
 - `manifest.json` stays uncommitted. The build does not need it.
 - Debug without burning commits: once a commit is rejected, move the experiments off the CI system.
+- Uploads happen on merges to `dev` only. Pull request builds are not enabled.
+- Merges are merge commits, so each pull request's own commit messages stay in the history. The one vague message, "Codecov changes" inside #70, is left as it is, because changing it would mean rewriting history.
 
 ---
 
@@ -234,7 +236,7 @@ What the crash logs said. 80 to 103 reports per build, in four bundles (one per 
 
 ## Open threads
 
-- Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
+- Whether Codecov attaches a pull request build's results to the pull request. Apple documents `CI_PULL_REQUEST_SOURCE_COMMIT` as "the same value as `CI_COMMIT`", and says the build tests the merge of that commit with the target. So the SHA the script uploads with is the pull request's head. Not verified in practice: this workflow starts only on changes to `dev`, so none of our pull requests has had a build (the heads of #80, #82, #83 and #84 have no Xcode Cloud check). Trying it needs a Pull Request start condition on the workflow, and each build would use about 12.5 minutes of the compute allowance.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
 - Both downloaded tools are pinned (#83 and #84) by version and hash, from the workflow environment. The Codecov signature was never checked, only the hash.
