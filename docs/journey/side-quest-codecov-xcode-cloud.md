@@ -170,7 +170,7 @@ Lesson for the essay: one number per build is not a measurement. Look for the na
 
 ### 13. The crash logs were never ours, and I could not read any log until Build 16
 
-For sixteen builds the logs lived behind App Store Connect pages, and the work went on from screenshots and downloaded bundles. Four "crash log" artifacts showed up from Build 3 on and stayed unread. Author's note: access for the assistant was set up at Build 16, and it was looking at a build log that made the case for it.
+For sixteen builds the logs lived behind App Store Connect pages, and the work went on from screenshots and downloaded bundles. Four "crash log" artifacts showed up from Build 3 on and stayed unread. Author's note: access for the assistant was set up at Build 16, and it was the crash logs that made the case for it. Looking at them, it occurred to the author that reading dozens of crash reports by hand made no sense, when the assistant could read them.
 
 How access works: an App Store Connect API key (a team key, with the least powerful role that appeared to fit; which role was used is not recorded here). The private key sits outside every repository, readable only by its owner, and is never pasted anywhere. A small helper signs a token that lasts ten minutes and sends only GET requests. The Issuer ID and Key ID are not secrets. The private key is.
 
