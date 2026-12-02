@@ -25,6 +25,16 @@
 CODECOV_SLUG="${CODECOV_SLUG:-CodeLikeALittleOldLady/my-first-iphone-app}"
 CODECOV_UPLOAD_DEVICE="${CODECOV_UPLOAD_DEVICE:-iPhone 16}"
 
+# The Codecov CLI is pinned to one version and one SHA-256, so every run uses the
+# exact binary we tested, and a swapped or damaged download is refused before it
+# runs. The CLI receives CODECOV_TOKEN, which is why it is checked. Both values are
+# constants on purpose. To upgrade: pick a version, download
+# https://cli.codecov.io/<version>/macos/codecov, read its hash with
+# `shasum -a 256 codecov`, compare that with the published
+# https://cli.codecov.io/<version>/macos/codecov.SHA256SUM, then change both lines.
+CODECOV_CLI_VERSION="v11.3.2"
+CODECOV_CLI_SHA256="c7957a4c7a0f80eee58f53cd8ec7ec6cbdacffdbabb427bdfc2ce2a23f794164"
+
 # 1. Only act on a test run that produced a result bundle.
 if [ "$CI_XCODEBUILD_ACTION" != "test-without-building" ]; then
   echo "Coverage upload: skipping ($CI_XCODEBUILD_ACTION has no coverage)."
@@ -118,8 +128,18 @@ upload_coverage() {
         mkdir -p "$NETWORK_DIR/$(dirname "$f")" && : > "$NETWORK_DIR/$f" || exit 1
       done || { stage_failed "building the file list"; return 1; }
 
-  # 4. Download the Codecov CLI.
-  curl -sSfL -o "$WORK_DIR/codecov" https://cli.codecov.io/latest/macos/codecov || { stage_failed "downloading the Codecov CLI"; return 1; }
+  # 4. Download the pinned Codecov CLI and check it against the pinned hash before
+  #    it is made executable. A mismatch stops the upload and nothing is run. There
+  #    is no fallback to a newer version, because that would defeat the pin.
+  curl -sSfL -o "$WORK_DIR/codecov" "https://cli.codecov.io/$CODECOV_CLI_VERSION/macos/codecov" || { stage_failed "downloading the Codecov CLI $CODECOV_CLI_VERSION"; return 1; }
+  CLI_ACTUAL_SHA256="$(shasum -a 256 "$WORK_DIR/codecov" | cut -d' ' -f1)" || { stage_failed "hashing the Codecov CLI download"; return 1; }
+  if [ "$CLI_ACTUAL_SHA256" != "$CODECOV_CLI_SHA256" ]; then
+    echo "Coverage upload: Codecov CLI $CODECOV_CLI_VERSION does not match its pinned hash."
+    echo "Coverage upload:   expected $CODECOV_CLI_SHA256"
+    echo "Coverage upload:   got      $CLI_ACTUAL_SHA256"
+    stage_failed "verifying the Codecov CLI download"
+    return 1
+  fi
   chmod +x "$WORK_DIR/codecov" || { stage_failed "making the Codecov CLI executable"; return 1; }
 
   # 5. Work out branch and PR. Pull request builds use different variables
