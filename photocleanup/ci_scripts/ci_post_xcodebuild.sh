@@ -27,13 +27,30 @@ CODECOV_UPLOAD_DEVICE="${CODECOV_UPLOAD_DEVICE:-iPhone 16}"
 
 # The Codecov CLI is pinned to one version and one SHA-256, so every run uses the
 # exact binary we tested, and a swapped or damaged download is refused before it
-# runs. The CLI receives CODECOV_TOKEN, which is why it is checked. Both values are
-# constants on purpose. To upgrade: pick a version, download
+# runs. The CLI receives CODECOV_TOKEN, which is why it is checked.
+#
+# The pair below is the known good default. To try or move to another version
+# without a pull request, set BOTH CODECOV_CLI_VERSION and CODECOV_CLI_SHA256 in
+# the workflow's environment. They are not secrets. They must change together,
+# because the hash belongs to one version. Setting only one is an error. To find
+# the pair for a version: download
 # https://cli.codecov.io/<version>/macos/codecov, read its hash with
-# `shasum -a 256 codecov`, compare that with the published
-# https://cli.codecov.io/<version>/macos/codecov.SHA256SUM, then change both lines.
-CODECOV_CLI_VERSION="v11.3.2"
-CODECOV_CLI_SHA256="c7957a4c7a0f80eee58f53cd8ec7ec6cbdacffdbabb427bdfc2ce2a23f794164"
+# `shasum -a 256 codecov`, and compare that with the published
+# https://cli.codecov.io/<version>/macos/codecov.SHA256SUM. Once a new pair has
+# been tried, put it here so the repository stays the record of what is known good.
+DEFAULT_CODECOV_CLI_VERSION="v11.3.2"
+DEFAULT_CODECOV_CLI_SHA256="c7957a4c7a0f80eee58f53cd8ec7ec6cbdacffdbabb427bdfc2ce2a23f794164"
+CLI_PIN_PROBLEM=""
+if [ -z "$CODECOV_CLI_VERSION" ] && [ -z "$CODECOV_CLI_SHA256" ]; then
+  CODECOV_CLI_VERSION="$DEFAULT_CODECOV_CLI_VERSION"
+  CODECOV_CLI_SHA256="$DEFAULT_CODECOV_CLI_SHA256"
+  CLI_PIN_SOURCE="the script default"
+elif [ -z "$CODECOV_CLI_VERSION" ] || [ -z "$CODECOV_CLI_SHA256" ]; then
+  CLI_PIN_PROBLEM="set both CODECOV_CLI_VERSION and CODECOV_CLI_SHA256, or neither"
+  CLI_PIN_SOURCE="the workflow environment"
+else
+  CLI_PIN_SOURCE="the workflow environment"
+fi
 
 # 1. Only act on a test run that produced a result bundle.
 if [ "$CI_XCODEBUILD_ACTION" != "test-without-building" ]; then
@@ -131,6 +148,13 @@ upload_coverage() {
   # 4. Download the pinned Codecov CLI and check it against the pinned hash before
   #    it is made executable. A mismatch stops the upload and nothing is run. There
   #    is no fallback to a newer version, because that would defeat the pin.
+  #    The values may come from the workflow environment, so check their shape
+  #    before they go into a URL or a comparison.
+  [ -z "$CLI_PIN_PROBLEM" ] || { echo "Coverage upload: $CLI_PIN_PROBLEM."; stage_failed "reading the Codecov CLI pin"; return 1; }
+  CODECOV_CLI_SHA256="$(printf '%s' "$CODECOV_CLI_SHA256" | tr 'A-F' 'a-f')"
+  printf '%s' "$CODECOV_CLI_VERSION" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || { echo "Coverage upload: CODECOV_CLI_VERSION must look like v11.3.2."; stage_failed "reading the Codecov CLI pin"; return 1; }
+  printf '%s' "$CODECOV_CLI_SHA256" | grep -Eq '^[0-9a-f]{64}$' || { echo "Coverage upload: CODECOV_CLI_SHA256 must be 64 hex characters."; stage_failed "reading the Codecov CLI pin"; return 1; }
+  echo "Coverage upload: Codecov CLI $CODECOV_CLI_VERSION, from $CLI_PIN_SOURCE."
   curl -sSfL -o "$WORK_DIR/codecov" "https://cli.codecov.io/$CODECOV_CLI_VERSION/macos/codecov" || { stage_failed "downloading the Codecov CLI $CODECOV_CLI_VERSION"; return 1; }
   CLI_ACTUAL_SHA256="$(shasum -a 256 "$WORK_DIR/codecov" | cut -d' ' -f1)" || { stage_failed "hashing the Codecov CLI download"; return 1; }
   if [ "$CLI_ACTUAL_SHA256" != "$CODECOV_CLI_SHA256" ]; then
