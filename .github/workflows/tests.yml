@@ -39,7 +39,6 @@ env:
   XCRESULTPARSER_VERSION: ${{ vars.XCRESULTPARSER_VERSION }}
   XCRESULTPARSER_SHA256: ${{ vars.XCRESULTPARSER_SHA256 }}
   # The Codecov CLI needs no hash: the Codecov action checks its GPG signature.
-  # The CODECOV_CLI_SHA256 variable is not read here.
   CODECOV_CLI_VERSION: ${{ vars.CODECOV_CLI_VERSION }}
   # The image's default Xcode can lag behind (27.1 on the first run), and the
   # project's deployment target is iOS 27.2, which Xcode 27.1 cannot build. So the
