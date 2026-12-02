@@ -129,6 +129,30 @@ The Configuration Manager prompted "Get Started" for YAML, yet the `ignore` rule
 
 A small lesson from the same pages: Codecov's General settings page shows the repository upload token in plain text. Crop screenshots before sharing them.
 
+### 12. Did skipping the Homebrew update help, and what does all this cost?
+
+The converter install logged "Auto-updating Homebrew..." on every run, so PR #82 skips it (Build 14). The first reaction was that it "definitely made a difference". The numbers say something more specific.
+
+Matching builds to commits: Builds 10 and 11 show 0s of usage because GitHub marks them cancelled. They were the merges of #76 and #78, which Xcode Cloud dropped when #79 landed seconds later.
+
+| Build | Change | Compute usage (App Store Connect) | Wall-clock (GitHub check) |
+|---|---|---|---|
+| 4 to 9 | four uploads each | 13m18s to 13m37s | `#75`, before the guard: 5m08s |
+| 12 (#79) | one-simulator guard, update still on | 12m19s | 4m48s |
+| 13 (#80) | same | 12m59s | 7m33s |
+| 14 (#82) | no Homebrew auto-update | 12m29s | 4m30s |
+
+What I read from that:
+- The clear drop, about a minute of usage, came with the one-simulator guard (#78), which removed three converter installs and uploads.
+- #82's own effect is small and not isolated. Against #79 the wall-clock is 18 seconds shorter. Against Build 13 the usage is 30 seconds lower, but Build 12 was 10 seconds lower than Build 14. Each figure is one sample, and #80's 7m33s shows how far a build can vary by itself.
+- The way to isolate it is the duration of the "Run ci_post_xcodebuild.sh script" step in the `iPhone 16` run, in Build 14 against Build 12 or 13. That has not been compared yet.
+
+Usage and wall-clock measure different things. Usage is billed compute, added up across the machines a build uses. Wall-clock is how long the check took, including any wait.
+
+What the Xcode Cloud Usage page shows (2026-12-01): an allowance of 25 hours, resetting on Dec 30 at 11:06 PM. 2h 12m used, which is 9%, over 14 builds. 22h 48m available. At about 12.5 minutes a build, that is roughly 109 more builds this period. That figure is my arithmetic, not Apple's. Every merge to `dev` costs a build, and a dozen builds in a day, as on this one, would use the allowance in under ten days.
+
+Lesson for the essay: one number per build is not a measurement. Look for the narrow thing that changed, and a step's own duration, before saying a change made a difference.
+
 ---
 
 ## Decisions made
@@ -153,6 +177,8 @@ A small lesson from the same pages: Codecov's General settings page shows the re
 | Comment fix | #76 | Merged |
 | One simulator uploads | #78, `097eb4d` | Merged. The next checked commit, `d8bb1b9`, has one upload on Codecov, where earlier commits had 4 or 8 |
 | Branch Context changed from `main` to `dev` | Codecov setting, no commit | Repo listed as active |
+| Skip Homebrew auto-update | #82, `3152901` (Build 14) | Merged. 4m30s wall-clock against 4m48s for #79. Effect not isolated |
+| Pin the Codecov CLI to a version and hash | #83 | Open. The version can be overridden from the workflow environment |
 
 ---
 
@@ -161,16 +187,17 @@ A small lesson from the same pages: Codecov's General settings page shows the re
 - Xcode Cloud needs the stand-in workaround, since its test machine has no checkout. GitHub Actions has one.
 - Tracked-line counts differ by route (9 against 6 here), though coverage is 100% on both.
 - Debugging cost: Codecov's page gave only a generic error. The CLI's verbose log and the downloadable upload were what helped.
-- Not yet compared: token handling (a secret environment variable here, a GitHub secret there), what a pull request looks like, setup effort, run time, queue time and cost.
+- Cost on this side: 25 compute hours in the period on this account, about 12.5 minutes per build, 2h 12m used over the first 14 builds (hiccup 12).
+- Not yet compared: the GitHub Actions cost (this repository is public, and I have not checked how GitHub meters its macOS runners), token handling (a secret environment variable here, a GitHub secret there), what a pull request looks like, setup effort, run time and queue time.
 
 ---
 
 ## Open threads
 
 - Is `$CI_COMMIT` the pull request's head? Only a real pull request run will show whether Codecov attaches results to it.
-- Each Xcode Cloud run starts with "Auto-updating Homebrew..." before the converter installs. Setting `HOMEBREW_NO_AUTO_UPDATE=1` might save time. Not tried.
+- How much skipping the Homebrew update saved (#82). Compare the "Run ci_post_xcodebuild.sh script" step in the `iPhone 16` run, Build 14 against Build 12 or 13.
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
-- Pin the downloaded tools and verify the Codecov binary's signature (#71). The checksum matched, and the signature was never checked.
+- Pinning the downloaded tools (#71). The Codecov CLI pin is in #83, open. `xcresultparser` is not pinned: Homebrew builds it from source on every run, and the 3.0.0 release has a prebuilt universal binary that could be pinned instead. The Codecov signature was never checked, only the hash.
 - The Build 3 crash logs.
 - Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).
