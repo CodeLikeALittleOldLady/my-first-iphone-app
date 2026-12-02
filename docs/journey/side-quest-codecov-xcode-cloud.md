@@ -235,7 +235,7 @@ The pull request was merged as it stood, without these notes. Another push would
 ## Decisions made
 
 - GitHub Actions stays the main path (#68). This side quest is finished for its own sake and for the article.
-- Tests keep running on four simulators. Only one uploads.
+- Tests keep running on four simulators. Only one uploads. (Superseded 2026-12-02: the Xcode Cloud workflow is off, and the tests run in GitHub Actions. See "What differs from GitHub Actions".)
 - The script treats everything after the early exits as best effort, so a flaky tool download never turns a green build red.
 - `manifest.json` stays uncommitted. The build does not need it.
 - Debug without burning commits: once a commit is rejected, move the experiments off the CI system.
@@ -262,17 +262,35 @@ The pull request was merged as it stood, without these notes. Another push would
 | Pull request build | #85, Build 17 (`bab220e`) | With the Pull Request Changes condition, the log shows pull request #85, `CI_COMMIT` equal to the source commit (`bab220e`), the target commit `e0a4bd0`, and `uploading as commit bab220e on branch feat/codecov-pull-request-commit, pull request #85`. Codecov posted a check on that commit ("Coverage not affected when comparing e0a4bd0...bab220e") and a comment on the pull request |
 | Hardened script, with local tests | #91, Build 22 (`88ad3e4`) | The pull request build ran it on Xcode Cloud: 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, upload queued with status 200. Locally at that commit: 92 checks pass, and the previous script fails 36 of them |
 | Absolute paths skipped before the `..` check (Copilot's finding) | #91, Build 26 (`780bc0e`) | The pull request build ran the merged version: 5 stand-in files and 0 skipped, `CI_COMMIT` equal to the source commit, upload queued with status 200. Locally: 98 checks pass, and the script before #91 fails 39 |
-| Merge of #91 into `dev` | `7c03b0a` | Not yet seen. No Xcode Cloud check on the commit when these notes were written |
+| Merge of #91 into `dev` | `7c03b0a` | Never built. No Xcode Cloud check on the commit, and the workflow was turned off on 2026-12-02 |
+| GitHub Actions route | #95, run on `7a340b9` | Tests passed on Xcode 27.2, 5 files converted, uploaded with the `github-actions` flag. Codecov holds both flags for the commit: 9 of 9 lines from Xcode Cloud, 6 of 6 from GitHub Actions |
 
 ---
 
-## What differs from GitHub Actions (to fill in once #68 exists)
+## What differs from GitHub Actions
 
-- Xcode Cloud needs the stand-in workaround, since its test machine has no checkout. GitHub Actions has one.
-- Tracked-line counts differ by route (9 against 6 here), though coverage is 100% on both.
-- Debugging cost: Codecov's page gave only a generic error. The CLI's verbose log and the downloadable upload were what helped.
-- Cost on this side: 25 compute hours in the period on this account, about 12.5 minutes per build, 2h 12m used over the first 14 builds (hiccup 12).
-- Not yet compared: the GitHub Actions cost (this repository is public, and I have not checked how GitHub meters its macOS runners), token handling (a secret environment variable here, a GitHub secret there), what a pull request looks like, setup effort, run time and queue time.
+GitHub Actions exists now (#95, `.github/workflows/tests.yml`). Both routes uploaded the same commit, `7a340b9`, each with its own Codecov flag (`xcode-cloud` and `github-actions`), so Codecov kept the two reports apart. This is one pair of runs, plus a few more GitHub runs, not a benchmark.
+
+| | Xcode Cloud | GitHub Actions |
+|---|---|---|
+| Machine | Apple's, four simulators, one uploads | `xcode-27` image (macOS 27), one simulator created per run |
+| Xcode | 27.2 | The image defaults to 27.1, which cannot build the 27.2 deployment target. The workflow selects 27.2 (#77 now asks whether 27.2 is the right target at all) |
+| Checkout on the test machine | None, so stand-in files | Yes |
+| Whole run, `7a340b9` | 4m56s | 7m13s. Another run of the same work took 9m23s, so GitHub's time varies a lot |
+| Queue | Not measured | 9 s from run created to job start |
+| Lines in the report | 9 of 9 | 6 of 6 |
+| Codecov CLI check | SHA-256 only | GPG signature, done by the Codecov action ("Good signature") |
+| Pins | Workflow environment in App Store Connect | Repository variables (`XCRESULTPARSER_VERSION`, `XCRESULTPARSER_SHA256`, `CODECOV_CLI_VERSION`) |
+| Token | Secret environment variable in the workflow | GitHub repository secret |
+| On a pull request | A check linking to App Store Connect, plus Codecov's check and comment | A check linking to the run log, plus Codecov's check and comment |
+| Reading a failure | Logs in App Store Connect, or the read-only API key | The run log, next to the pull request |
+| Cost | Included allowance: 25 compute hours a month, about 12.5 compute minutes per build, 2h 12m over the first 14 builds (hiccup 12) | Billed as "Actions macOS 3-core", the standard runner, $0.062 a minute gross. 27 minutes on 2026-12-02 came to $1.67 gross and **$0 billed**, because the repository is public. About $0.50 a run if it were private |
+
+**The 9 against 6 puzzle is solved.** Hiccup 8 guessed that the CLI drops lines using the local file contents, which are empty stand-ins on Xcode Cloud. Codecov's per-flag reports for `7a340b9` confirm it: `xcode-cloud` has ContentView 4/4 and PhotoCleanupApp 5/5, and `github-actions` has 3/3 and 3/3. Same commit, same converter, same CLI version. The only difference is whether the real files are there.
+
+**Decision (2026-12-02):** Alison turned the Xcode Cloud workflow off, so the tests are not run twice. It is off, not gone. The likely future is an archive-only Xcode Cloud workflow for TestFlight, where Apple manages distribution signing (#96). That workflow runs no tests, so this script would exit at its first check.
+
+Still open: setup effort, which is hard to put in a row. The Xcode Cloud route took sixteen hiccups. The GitHub route took one failed run, the Xcode version, which the toolchain log made obvious in thirty seconds.
 
 ---
 
@@ -280,11 +298,11 @@ The pull request was merged as it stood, without these notes. Another push would
 
 - Why Codecov's Branch Context said `main` in the first place.
 - Whether the four simulators give the same report.
-- Both downloaded tools are pinned (#83 and #84) by version and hash, from the workflow environment. The Codecov signature was never checked, only the hash.
+- Both downloaded tools are pinned (#83 and #84) by version and hash, from the workflow environment. On Xcode Cloud the Codecov signature was never checked, only the hash. On GitHub Actions the action checks it.
 - Whether creating the App Store Connect app record makes Xcode Cloud's product list work through the API. Not done: no app or product has been added yet.
 - Whether the crash logs in the other builds look the same as in Builds 3, 5 and 16.
-- Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).
+- ~~Whether to keep the Xcode Cloud workflow once GitHub Actions is in place (#68).~~ Decided 2026-12-02: off for now. Releases may bring it back as an archive-only workflow (#96).
 - Newlines pass the input checks (#94, a bug, in Episode 4).
 - Review polish: check the repository path before the downloads, count each file once, and small test gaps (#93, later).
 - Isolating `xcresultparser` beyond `env -u CODECOV_TOKEN`, deferred in #91. Revisit if the workflow gains more secrets. Stripping the whole environment might drop `DEVELOPER_DIR`.
-- Whether the push build for the #91 merge (`7c03b0a`) ran and uploaded.
+- ~~Whether the push build for the #91 merge (`7c03b0a`) ran and uploaded.~~ It never ran: the commit still had no Xcode Cloud check on 2026-12-02, and the workflow is now off. Build 26 on `780bc0e` remains the last Xcode Cloud run of that script.
