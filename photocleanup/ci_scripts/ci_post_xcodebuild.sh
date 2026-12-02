@@ -312,6 +312,9 @@ upload_coverage() {
   #    current directory; it is passed explicitly so the log shows the intent.
   #    --fail-on-error makes an upload error exit non-zero. Without it the
   #    "uploading to Codecov failed" message may never print. The build still passes.
+  #    --flag xcode-cloud labels this upload. The GitHub Actions workflow
+  #    (.github/workflows/tests.yml) uploads the same commit as github-actions, and
+  #    without the flags Codecov would merge the two reports into one number.
   set -- -v upload-process \
     --fail-on-error \
     --network-root-folder "$NETWORK_DIR" \
@@ -322,7 +325,7 @@ upload_coverage() {
   if [ -n "$PR_NUMBER" ]; then
     set -- "$@" --pr "$PR_NUMBER"
   fi
-  set -- "$@" --file "$WORK_DIR/coverage-relative.xml" --disable-search
+  set -- "$@" --file "$WORK_DIR/coverage-relative.xml" --disable-search --flag xcode-cloud
   (
     cd "$NETWORK_DIR" || exit 1
     # Log what the CLI will see, so a rejected upload can be diagnosed from the log.

@@ -171,6 +171,7 @@ expect "lists the first repo file as a relative stand-in" cli_has "FILE: ./photo
 expect "lists the second repo file as a relative stand-in" cli_has "FILE: ./photocleanup/photocleanup/PhotoCleanupApp.swift"
 expect "runs the CLI from the stand-in folder" cli_has "/network"
 expect_not "passes no pull request flag for a push" cli_args_have "--pr"
+expect "labels the upload with the xcode-cloud flag" cli_args_have "--flag xcode-cloud"
 expect "cleans up its temporary folder" tmp_is_empty
 
 section "The token"
