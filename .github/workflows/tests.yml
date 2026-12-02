@@ -96,6 +96,17 @@ jobs:
           xcrun simctl list devices | grep -F "$UDID"
           echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
 
+      - name: Boot the simulator
+        # Boot it here and wait until it is ready, so the first UI test does not
+        # launch the app while a fresh simulator is still finishing its first
+        # boot. Without this, UITests.testExample timed out launching the app
+        # ("Timed out while launching application via Xcode") in one run of
+        # three, while later launches in the same run worked. That cause is a
+        # hypothesis. The boot time also shows up here as its own number.
+        run: |
+          xcrun simctl boot "$SIMULATOR_UDID"
+          time xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
       - name: Run the tests
         working-directory: photocleanup
         run: |
