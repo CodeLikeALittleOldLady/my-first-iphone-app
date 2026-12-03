@@ -17,7 +17,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #9 Display name set in project | Done: "Another Look" |
 | #9 iCloud key-value capability | Done: entitlement merged in PR #67. Permission only: nothing is stored or synced yet. Signing accepted it on the first device build (2026-12-02): the provisioning profile grants it and the signed app carries it (hiccup 11) |
 | #10 Run on device | Done 2026-12-02: the app ran on a real iPhone (iOS 27.2.1), signed with a development profile for the team. The author has a photo of it |
-| TestFlight upload | Three builds uploaded 2026-12-02. Build 3 carries the encryption declaration and, by the author's report, passed without a compliance warning (hiccup 13). Not yet confirmed: installing it from TestFlight on the phone. PR #99 (icon, encryption key, build 3) is open |
+| TestFlight upload | Three builds uploaded 2026-12-02. Build 3 carries the encryption declaration and, by the author's report, passed without a compliance warning (hiccup 13). Installed on the author's phone from TestFlight and it ran (the author's report). PR #99 (icon, encryption key, build 3) is open |
 
 ---
 
@@ -158,7 +158,7 @@ Lesson for the essay: a name is only reserved by the system that owns the namesp
 
 ### 13. The first TestFlight upload, and a setting that Xcode's archive dropped
 
-Before and after: before, the app had only ever run on the author's own phone, installed from Xcode. After, three builds went to App Store Connect, and the third got through without a compliance warning (the author's report; the status page was not seen by the assistant).
+Before and after: before, the app had only ever run on the author's own phone, installed from Xcode. After, three builds went to App Store Connect, and the third got through without a compliance warning and was installed on the author's phone from TestFlight, where it ran (the author's report; the TestFlight pages were not seen by the assistant).
 
 What happened, in order, all on 2026-12-02:
 - **No app icon.** The asset catalog held only an accent color, and the project did not name an icon set. App Store Connect needs a 1024 x 1024 icon, so a placeholder was made (a white ring and dot on blue, RGB, no transparency, PR #99). Adding the image was not enough: the project also needed `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`, which Xcode's settings tool refused, so it was written into the project file directly. Evidence it worked: actool received `--app-icon AppIcon`, and the icon showed in TestFlight after processing.
@@ -200,7 +200,6 @@ Lesson for the essay: when a tool reports no error and the result is still wrong
 
 - Optionally check the USPTO database (Class 9 and 42). The name conflict in hiccup 12 shows the earlier search missed something, so this is worth doing before the name is final.
 - The author's account of the on-device steps and the photo of the app running (hiccup 11).
-- Install build 3 from TestFlight on the phone, and record it. Until then the upload is confirmed, but not the install.
 - The icon is a placeholder, and the encryption answer is the author's declaration and should be revisited if the app ever talks to a server.
 - Why Xcode's archive dropped `ITSAppUsesNonExemptEncryption` once, and why it kept it the next time without a restart (hiccup 13). Check the archive's `Info.plist` before every upload until it is understood.
 - The development profile expires on 2027-12-03. Remember it before then, and the separate 90-day clock for TestFlight builds (#36).
