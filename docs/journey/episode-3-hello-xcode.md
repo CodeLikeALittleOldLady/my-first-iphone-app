@@ -11,7 +11,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | Step | State |
 |---|---|
 | #8 Bundle ID | Decided: `net.sailawaystudios.photocleanup` |
-| #8 Display name | Working name "Another Look", subtitle "Your photos, day by day." Not yet reserved in App Store Connect |
+| #8 Display name | Reserved 2026-12-02 in App Store Connect as "Another Look: Daily Photos" (plain "Another Look" was already taken, hiccup 12). The name under the icon stays "Another Look" |
 | #9 Project created | Done, merged into `dev` in PR #66 |
 | #9 Structure | `UI/` folder committed. `Domain/` and `Boundary/` are planned, and will be tracked once they hold a file. Three test targets. All placeholder tests pass |
 | #9 Display name set in project | Done: "Another Look" |
@@ -142,6 +142,19 @@ What it does not show: that sync works. Nothing in the app uses the key-value st
 
 Lesson for the essay: a simulator build and a cloud build both signed ad hoc and could not answer the signing question. Only a device build asks the portal. And the evidence was in the signed app and its profile, which can be read, and not in the absence of an error.
 
+### 12. The name was already taken
+
+Before and after: before, "Another Look" had passed a web search for conflicting apps and trademarks, and the notes called it the working name. After, App Store Connect's New App form refused it: "The app name you entered is already being used. If you have trademark rights to this name and would like it released for your use, submit a claim."
+
+- Nothing was created by the refusal, and the other fields (bundle ID, platform, company name) were accepted.
+- The web search had been flagged as weak evidence, and it was. The store's own uniqueness check is the only authoritative one, and it can only be asked by trying to create the record.
+- Fix: Rowan suggested "Another Look: Daily Photos". It went through on the first try, and the author confirmed the app is listed in App Store Connect under that name with the bundle ID `net.sailawaystudios.photocleanup`.
+- The SKU is an internal label that users never see. We suggested `photocleanup`. The author has not yet confirmed what was entered. Whether it can be changed later is a guess from how the field is described, not something we checked.
+- The store name is not the icon name. The name under the icon is still "Another Look", set in the project. The two are separate settings, and the store name can still be edited until the app is submitted for review.
+- Apple's list of Xcode Cloud products was still empty right after the record was created, so the API did not confirm it. The author's own look at App Store Connect did.
+
+Lesson for the essay: a name is only reserved by the system that owns the namespace. Checking everywhere else first is useful, but it is not the same check.
+
 ---
 
 ## Decisions made
@@ -165,7 +178,7 @@ Lesson for the essay: a simulator build and a cloud build both signed ad hoc and
 
 ## Open threads
 
-- Reserve the name in App Store Connect. Optionally check the USPTO database (Class 9 and 42).
+- Optionally check the USPTO database (Class 9 and 42). The name conflict in hiccup 12 shows the earlier search missed something, so this is worth doing before the name is final.
 - The author's account of the on-device steps and the photo of the app running (hiccup 11).
 - The development profile expires on 2027-12-03. Remember it before then, and the separate 90-day clock for TestFlight builds (#36).
 - Open decisions in #77: hardened runtime, inheriting the team, and the iOS deployment target.
