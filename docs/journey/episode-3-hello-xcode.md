@@ -149,7 +149,7 @@ Before and after: before, "Another Look" had passed a web search for conflicting
 - Nothing was created by the refusal, and the other fields (bundle ID, platform, company name) were accepted.
 - The web search had been flagged as weak evidence, and it was. The store's own uniqueness check is the only authoritative one, and it can only be asked by trying to create the record.
 - Fix: Rowan suggested "Another Look: Daily Photos". It went through on the first try, and the author confirmed the app is listed in App Store Connect under that name with the bundle ID `net.sailawaystudios.photocleanup`.
-- The SKU is an internal label that users never see. We suggested `photocleanup`. The author has not yet confirmed what was entered. Whether it can be changed later is a guess from how the field is described, not something we checked.
+- The SKU is an internal label that users never see. The author entered `photocleanup`. Whether it can be changed later is a guess from how the field is described, not something we checked.
 - The store name is not the icon name. The name under the icon is still "Another Look", set in the project. The two are separate settings, and the store name can still be edited until the app is submitted for review.
 - Apple's list of Xcode Cloud products was still empty right after the record was created, so the API did not confirm it. The author's own look at App Store Connect did.
 
