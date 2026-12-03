@@ -15,8 +15,8 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #9 Project created | Done, merged into `dev` in PR #66 |
 | #9 Structure | `UI/` folder committed. `Domain/` and `Boundary/` are planned, and will be tracked once they hold a file. Three test targets. All placeholder tests pass |
 | #9 Display name set in project | Done: "Another Look" |
-| #9 iCloud key-value capability | Entitlement added in PR #67, open for review. Permission only: nothing is stored or synced yet. Whether signing accepts it is not known until #10 |
-| #10 Run on device | Not started. Signing says the team has no registered devices |
+| #9 iCloud key-value capability | Done: entitlement merged in PR #67. Permission only: nothing is stored or synced yet. Signing accepted it on the first device build (2026-12-02): the provisioning profile grants it and the signed app carries it (hiccup 11) |
+| #10 Run on device | Done 2026-12-02: the app ran on a real iPhone (iOS 27.2.1), signed with a development profile for the team. The author has a photo of it |
 
 ---
 
@@ -92,6 +92,8 @@ The template created no test targets. The design needs three (DomainTests, Bound
 
 On the Signing & Capabilities tab: "Your team has no devices from which to generate a provisioning profile." Expected: a new developer account has no registered devices, and Xcode cannot make a development profile until one exists. Connecting an iPhone fixes it, and that is the work of #10.
 
+Resolved on 2026-12-02: with the iPhone connected, the profile exists and lists one device (hiccup 11).
+
 ### 7. A small one: the project file is not the usual one
 
 The project file is `project.xcproj` and not the familiar `project.pbxproj`. This looks like a newer format. Not confirmed, but worth knowing if you grep the project for settings.
@@ -121,8 +123,24 @@ Before and after: before, the app had no permission to use the store, so a synce
 - The first call to add the entitlement returned success and left an empty entitlements file, with no `CODE_SIGN_ENTITLEMENTS` setting in the project. Nothing flagged it. It was only found by reading the file on disk. The retry worked: the file held the key and the project pointed at it. We do not know why the first attempt did nothing. A closed window is one possibility, but that is a guess. The lesson is to check the file, not the tool's answer.
 - The tool also wrote an empty `com.apple.developer.icloud-container-identifiers` array. That key is the container list for CloudKit and iCloud Documents. Empty means no containers, so it grants nothing, and we expect it is what Xcode writes when only key-value storage is ticked. We have not confirmed that. It was kept on purpose.
 - The Xcode Cloud `manifest.json` from hiccup 8 reappeared and was left out of the commit again.
-- Simulator builds do not prove signing. The build and all four tests pass, but a simulator build signs with "Sign to Run Locally" and keeps capability entitlements out of the real signature. The resolved value is visible in `Entitlements-Simulated.plist` (`M6R5CX69V6.net.sailawaystudios.photocleanup`). Whether the team can register the iCloud capability on the App ID is not known yet. That check happens with the first device build in #10.
+- Simulator builds do not prove signing. The build and all four tests pass, but a simulator build signs with "Sign to Run Locally" and keeps capability entitlements out of the real signature. The resolved value is visible in `Entitlements-Simulated.plist` (`M6R5CX69V6.net.sailawaystudios.photocleanup`). Whether the team can register the iCloud capability on the App ID is not known yet. That check happens with the first device build in #10. Resolved on 2026-12-02: see hiccup 11.
 - Xcode Cloud's build is not a signing check either. Its log shows `-destination generic/platform=iOS` (a real device target) with `Using codesigning identity override: -`, so every step signed ad hoc with "Sign to Run Locally" and no provisioning profile was requested. A green "Build - iOS" proves the app compiles for a phone, not that signing works. I first guessed the cloud build might be a stronger signing test, and the log showed otherwise.
+
+### 11. The first run on a real phone, and the proof that signing accepted iCloud
+
+Before and after: before, the project had only been built for simulators or signed ad hoc, and Xcode listed 12 simulators and no device. After, Xcode listed the author's iPhone as an eligible run destination, and the app ran on it.
+
+Author's account: what had to be done on the phone (Developer Mode, trust prompts, anything unexpected), and how it felt to see it run. To be filled in by the author.
+
+What the build shows, read from the built app and its provisioning profile on 2026-12-02:
+- It is a real device build: the `Debug-iphoneos` products folder, one architecture (arm64), signed with an Apple Development certificate.
+- The signed app carries `com.apple.developer.ubiquity-kvstore-identifier = M6R5CX69V6.net.sailawaystudios.photocleanup`, an empty container list, and `get-task-allow`, which is what lets Xcode debug a development build.
+- The embedded provisioning profile is named "iOS Team Provisioning Profile: net.sailawaystudios.photocleanup" and belongs to Sail Away Studios LLC. Among the entitlements it lists as granted is `com.apple.developer.ubiquity-kvstore-identifier = M6R5CX69V6.*`. That settles the question hiccup 10 left open: Apple's portal accepted the capability. The name of the profile suggests Xcode's automatic signing created it. That is an inference.
+- The profile expires on 2027-12-03, so this one lasts about a year, and it lists one device. The profile also lists device identifiers, which are deliberately not recorded here.
+
+What it does not show: that sync works. Nothing in the app uses the key-value store yet, so what is proven is the permission, not the behaviour.
+
+Lesson for the essay: a simulator build and a cloud build both signed ad hoc and could not answer the signing question. Only a device build asks the portal. And the evidence was in the signed app and its profile, which can be read, and not in the absence of an error.
 
 ---
 
@@ -141,13 +159,15 @@ Before and after: before, the app had no permission to use the store, so a synce
 - iCloud capability: branch `feat/icloud-key-value`, PR #67 (open). Commit `b5d3e83` adds the entitlement and the notes. A later commit corrects hiccup 8 and updates this section
 - Tests: all four placeholder tests pass, in Xcode and again on the capability branch. They prove the layers are wired up, not any behavior.
 - Builds: Xcode Cloud built `dev` after #66 and passed. It signs ad hoc, so it is not a signing check.
+- First device build (2026-12-02): signed with an Apple Development certificate, entitlements as in hiccup 11, profile granting the key-value store, expiring 2027-12-03.
 
 ---
 
 ## Open threads
 
-- Confirm the iCloud key-value capability registers on the App ID. The entitlement is in place (the rest of #9), but only a device build in #10 will show whether signing accepts it.
 - Reserve the name in App Store Connect. Optionally check the USPTO database (Class 9 and 42).
-- #10: connect an iPhone, turn on Developer Mode, register the device, run the app.
+- The author's account of the on-device steps and the photo of the app running (hiccup 11).
+- The development profile expires on 2027-12-03. Remember it before then, and the separate 90-day clock for TestFlight builds (#36).
+- Open decisions in #77: hardened runtime, inheriting the team, and the iOS deployment target.
 - Decide where the project commits belong in the issue list, and which branch PRs target (assumed `dev`).
 - The two-windows setup: decide which window is the working one, so the assistant and Xcode are looking at the same thing.
