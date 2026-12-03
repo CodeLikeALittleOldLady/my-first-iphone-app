@@ -17,6 +17,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #9 Display name set in project | Done: "Another Look" |
 | #9 iCloud key-value capability | Done: entitlement merged in PR #67. Permission only: nothing is stored or synced yet. Signing accepted it on the first device build (2026-12-02): the provisioning profile grants it and the signed app carries it (hiccup 11) |
 | #10 Run on device | Done 2026-12-02: the app ran on a real iPhone (iOS 27.2.1), signed with a development profile for the team. The author has a photo of it |
+| #77 Xcode's recommended settings | Decided 2026-12-02: hardened runtime declined, inherit-team deferred, deployment target left at 27.2 (hiccup 14). The project file changed by one line, Xcode's `last-upgrade` marker |
 | TestFlight upload | Three builds uploaded 2026-12-02. Build 3 carries the encryption declaration and, by the author's report, passed without a compliance warning (hiccup 13). Installed on the author's phone from TestFlight and it ran (the author's report). PR #99 (icon, encryption key, build 3) is merged into `dev` (merge commit `920e0b9`) |
 
 ---
@@ -175,6 +176,19 @@ Other things learned:
 
 Lesson for the essay: when a tool reports no error and the result is still wrong, read the artifact it produced. The build settings page, the project file and the archive each said something different, and only the archive was what Apple received.
 
+### 14. Xcode offered three settings changes nobody asked for (#77)
+
+Before and after: before, Xcode showed a warning and an "Update to recommended settings" dialog, with three changes ticked by default. After, each was decided on its reasons, and the warning cleared without any of them being applied.
+
+What Xcode offered, all ticked:
+- **Enable hardened runtime**, once for Debug and once for Release. It is a macOS protection for executables. The target builds for `iphoneos` and the simulator only, so it would do nothing today. Decided: decline, and revisit if a Mac version is ever built.
+- **Inherit Development Team from Project Settings.** The team `M6R5CX69V6` is set on each of the four targets, and the project level sets none, so this would move it to one place. It is harmless in principle, but it touches signing, which had only just been proven end to end, and the author had asked that the team be left alone. Decided: defer. It would be tidiness, not a fix. If done, do it on its own branch, then archive once and read the `Info.plist` and signing before uploading.
+- **The iOS deployment target** is not in the dialog, but it belongs with it. It is 27.2 only because Xcode chose its own newest version when the project was created. It sets the oldest iOS the app can install on. The author does not know which iOS the family phones run. Decided: leave it at 27.2 for now and decide when the family phones start testing (#35, #36).
+
+How the warning cleared: the author unticked all three and cancelled, which Xcode seems to have taken as a review. The project file shows one changed line, `last-upgrade` from 27.0 to 27.2, which is Xcode's record that it has checked the project against its current recommendations. That inference is from the diff. The three settings themselves were not changed.
+
+Lesson for the essay: a default-ticked dialog is a question, not a to-do list. Each offer deserves a reason before it is accepted, and declining is a valid answer to record.
+
 ---
 
 ## Decisions made
@@ -203,6 +217,6 @@ Lesson for the essay: when a tool reports no error and the result is still wrong
 - The icon is a placeholder, and the encryption answer is the author's declaration and should be revisited if the app ever talks to a server.
 - Why Xcode's archive dropped `ITSAppUsesNonExemptEncryption` once, and why it kept it the next time without a restart (hiccup 13). Check the archive's `Info.plist` before every upload until it is understood.
 - The development profile expires on 2027-12-03. Remember it before then, and the separate 90-day clock for TestFlight builds (#36).
-- Open decisions in #77: hardened runtime, inheriting the team, and the iOS deployment target.
+- #77 is decided (hiccup 14): hardened runtime declined, inheriting the team deferred, deployment target left at 27.2. Revisit the deployment target when the family phones start testing (#35, #36), and the team inheritance if the target count grows.
 - Decide where the project commits belong in the issue list, and which branch PRs target (assumed `dev`).
 - The two-windows setup: decide which window is the working one, so the assistant and Xcode are looking at the same thing.
