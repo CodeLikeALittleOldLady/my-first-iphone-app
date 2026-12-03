@@ -17,6 +17,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #9 Display name set in project | Done: "Another Look" |
 | #9 iCloud key-value capability | Done: entitlement merged in PR #67. Permission only: nothing is stored or synced yet. Signing accepted it on the first device build (2026-12-02): the provisioning profile grants it and the signed app carries it (hiccup 11) |
 | #10 Run on device | Done 2026-12-02: the app ran on a real iPhone (iOS 27.2.1), signed with a development profile for the team. The author has a photo of it |
+| TestFlight upload | Three builds uploaded 2026-12-02. Build 3 carries the encryption declaration and, by the author's report, passed without a compliance warning (hiccup 13). Not yet confirmed: installing it from TestFlight on the phone. PR #99 (icon, encryption key, build 3) is open |
 
 ---
 
@@ -155,6 +156,25 @@ Before and after: before, "Another Look" had passed a web search for conflicting
 
 Lesson for the essay: a name is only reserved by the system that owns the namespace. Checking everywhere else first is useful, but it is not the same check.
 
+### 13. The first TestFlight upload, and a setting that Xcode's archive dropped
+
+Before and after: before, the app had only ever run on the author's own phone, installed from Xcode. After, three builds went to App Store Connect, and the third got through without a compliance warning (the author's report; the status page was not seen by the assistant).
+
+What happened, in order, all on 2026-12-02:
+- **No app icon.** The asset catalog held only an accent color, and the project did not name an icon set. App Store Connect needs a 1024 x 1024 icon, so a placeholder was made (a white ring and dot on blue, RGB, no transparency, PR #99). Adding the image was not enough: the project also needed `ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon`, which Xcode's settings tool refused, so it was written into the project file directly. Evidence it worked: actool received `--app-icon AppIcon`, and the icon showed in TestFlight after processing.
+- **Build 1** uploaded at 7:23 PM and processed in about four minutes. It stopped at **Missing Compliance**: Apple wants to know whether the app uses non-exempt encryption. Nothing in the status column could be clicked, and clicking the build opened no questions. (An earlier guess that the questions open from that status text was wrong for this page.)
+- **Build 2.** The fix is to put the answer inside the app: `INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO`, which the author approved as their own declaration (the app has no networking or custom cryptography). A command-line Release build showed `ITSAppUsesNonExemptEncryption = false` in its `Info.plist`. But the archive Xcode made at 7:34 PM had build number 2 and the icon and **no encryption key**, read from the archive on disk. Apple's Build Metadata showed "App Uses Non-Exempt Encryption" as "-", and build 2 also sat at Missing Compliance. Xcode's own build settings view had shown the key as empty before this.
+- **Build 3.** A command-line archive of the same project file did have the key, so the file was right and Xcode's archive was the part that dropped it. The next archive made from Xcode, after the author restarted Xcode, had `ITSAppUsesNonExemptEncryption = false` and build 3 on disk, and uploaded. The author reports it worked.
+
+What is not known: why Xcode's archive lost one build setting while keeping another set in the same edit (the build number). A stale project in memory would not explain it, because the build number did update. That restarting Xcode is what fixed it is a guess: the key failed once and then worked after a restart, which is suggestive and not proof.
+
+Other things learned:
+- A build number can be used once. Each retry costs a new number, so builds 1 and 2 stay in App Store Connect.
+- "Uploaded to Apple" in Xcode's Organizer, "Complete" under Build Uploads, and a usable build in TestFlight are three different states. Only the last one lets a tester install it.
+- The way to check what Apple will see is to read the archive's `Info.plist` on disk, before uploading.
+
+Lesson for the essay: when a tool reports no error and the result is still wrong, read the artifact it produced. The build settings page, the project file and the archive each said something different, and only the archive was what Apple received.
+
 ---
 
 ## Decisions made
@@ -180,6 +200,9 @@ Lesson for the essay: a name is only reserved by the system that owns the namesp
 
 - Optionally check the USPTO database (Class 9 and 42). The name conflict in hiccup 12 shows the earlier search missed something, so this is worth doing before the name is final.
 - The author's account of the on-device steps and the photo of the app running (hiccup 11).
+- Install build 3 from TestFlight on the phone, and record it. Until then the upload is confirmed, but not the install.
+- The icon is a placeholder, and the encryption answer is the author's declaration and should be revisited if the app ever talks to a server.
+- Why Xcode's archive dropped `ITSAppUsesNonExemptEncryption` once (hiccup 13). Watch whether it happens again.
 - The development profile expires on 2027-12-03. Remember it before then, and the separate 90-day clock for TestFlight builds (#36).
 - Open decisions in #77: hardened runtime, inheriting the team, and the iOS deployment target.
 - Decide where the project commits belong in the issue list, and which branch PRs target (assumed `dev`).
