@@ -192,33 +192,9 @@ Lesson for the essay: a default-ticked dialog is a question, not a to-do list. E
 
 ### 15. How the coding assistants were set up in Xcode
 
-This is the setup that lets an assistant work inside Xcode: Lovelace (Claude) and Rowan (Codex or ChatGPT) are two of them. The steps below come from Apple's page, [Setting up coding intelligence](https://developer.apple.com/documentation/xcode/setting-up-coding-intelligence), read through Xcode's local documentation search on 2026-12-02. They are Apple's wording, not a record of what the author clicked.
+Apple's steps for turning on Claude, ChatGPT and other agents in Xcode: [Setting up coding intelligence](https://developer.apple.com/documentation/xcode/setting-up-coding-intelligence).
 
-Author's account: which of these were used, in what order, and anything that did not match the page. To be filled in by the author.
-
-Where to start: **Xcode > Settings > Intelligence**. The page shows three areas there: **Agents**, **Model Context Protocol**, and **Chat**.
-
-Two different kinds of thing live there, and the difference matters:
-- **Agents** can take actions. When one is chosen in the coding assistant, it has access to Xcode's own capabilities, such as building and testing the app. To add one: click **Get** next to it under Agents, then **Install** in the dialog. To sign in, click the **More (...)** button in the Account row and follow the sheets and the browser window. Apple shows a "Claude Agent" settings screen with Model and Account rows as the example. Downloaded agents update automatically where possible.
-- **Chat** providers answer questions and propose code, and do not act on their own. Apple lists "Claude Sonnet & Opus" (click it under Chat, then **Sign In** in the Claude row) and "ChatGPT in Xcode" (click **Turn On** under Chat, then **Next** and **Turn On ChatGPT**; signing in with a free or paid account is optional). Other chat providers can be added if they support the Chat Completions API.
-
-Also on that page:
-- An agent that is not listed can be added if it supports the Agent Client Protocol (ACP): **Add an Agent** under Agents.
-- Whatever is turned on, the agent or model may read the project's files and other information when it answers. Apple points to "About Intelligence in Xcode & Privacy" in the same settings for details. This repo is public, but an assistant works on the local working copy, not the public one. Lovelace has read git-ignored files there, for example `.github/CLAUDE.md`, so what is ignored by git is not hidden from an assistant.
-- To start a conversation, open the coding assistant with **Command-0**, then **New Conversation** and choose an agent or model.
-
-**Assistants outside Xcode.** A separate Apple page, [Giving external agents access to Xcode](https://developer.apple.com/documentation/xcode/giving-external-agents-access-to-xcode), covers an assistant running in Terminal that still uses Xcode's tools. Xcode exposes them through a bridge, `xcrun mcpbridge`. Apple's examples:
-
-```
-claude mcp add --transport stdio xcode -- xcrun mcpbridge
-codex mcp add xcode -- xcrun mcpbridge
-```
-
-`claude mcp list` or `codex mcp list` checks it, and the project must be open in Xcode first. This is consistent with hiccup 4, where the tools reached only the workspace the session was attached to. That link is an inference, not something Apple's page says.
-
-What this does not show: which of these routes the author used for Claude and for Codex, and whether Codex is installed as an Agent or as ChatGPT chat. The page text read for these notes names ChatGPT under Chat and Codex only in the Terminal example, so the Codex route needs the author's account.
-
-Lesson for the essay: "installing an AI assistant in Xcode" is at least four different things (an agent, a chat provider, an ACP agent, a Terminal agent), and they differ in what they are allowed to do.
+Author's account: which route was used for each assistant, and anything that did not match the page. To be filled in by the author.
 
 ---
 
