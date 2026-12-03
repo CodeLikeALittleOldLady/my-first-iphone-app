@@ -204,7 +204,7 @@ Two different kinds of thing live there, and the difference matters:
 
 Also on that page:
 - An agent that is not listed can be added if it supports the Agent Client Protocol (ACP): **Add an Agent** under Agents.
-- Whatever is turned on, the agent or model may read the project's files and other information when it answers. Apple points to "About Intelligence in Xcode & Privacy" in the same settings for details. This repo is public, but the assistants see the local working copy, including files that are git-ignored, so that is worth knowing.
+- Whatever is turned on, the agent or model may read the project's files and other information when it answers. Apple points to "About Intelligence in Xcode & Privacy" in the same settings for details. This repo is public, but an assistant works on the local working copy, not the public one. Lovelace has read git-ignored files there, for example `.github/CLAUDE.md`, so what is ignored by git is not hidden from an assistant.
 - To start a conversation, open the coding assistant with **Command-0**, then **New Conversation** and choose an agent or model.
 
 **Assistants outside Xcode.** A separate Apple page, [Giving external agents access to Xcode](https://developer.apple.com/documentation/xcode/giving-external-agents-access-to-xcode), covers an assistant running in Terminal that still uses Xcode's tools. Xcode exposes them through a bridge, `xcrun mcpbridge`. Apple's examples:
@@ -214,7 +214,7 @@ claude mcp add --transport stdio xcode -- xcrun mcpbridge
 codex mcp add xcode -- xcrun mcpbridge
 ```
 
-`claude mcp list` or `codex mcp list` checks it, and the project must be open in Xcode first. This explains hiccup 4: the tools reach only the project the session is attached to.
+`claude mcp list` or `codex mcp list` checks it, and the project must be open in Xcode first. This is consistent with hiccup 4, where the tools reached only the workspace the session was attached to. That link is an inference, not something Apple's page says.
 
 What this does not show: which of these routes the author used for Claude and for Codex, and whether Codex is installed as an Agent or as ChatGPT chat. The page text read for these notes names ChatGPT under Chat and Codex only in the Terminal example, so the Codex route needs the author's account.
 
