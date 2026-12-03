@@ -106,6 +106,8 @@ After adding the test targets, git showed a new untracked folder, `xcodeproj/xcs
 
 Correction: the next sentence here used to say "if Xcode Cloud is turned on later". It was already on. After PR #66 merged, Xcode Cloud ran its Default workflow on `dev` and emailed a passing "Build - iOS" result. The file is a trace of a workflow that really exists, not a leftover from a trial. That build ran from a checkout without `manifest.json` and still succeeded, so the build does not depend on the file being committed. Decision: leave it uncommitted. If Xcode Cloud ever needs it in the repo, a build failure will say so. Lesson: an untracked file you do not understand may be evidence of something that is already running.
 
+How it got turned on, in the author's words: while poking around in App Store Connect early on, the author clicked into Xcode Cloud, it asked for the repository, and the author connected it ("I thought, why not. I poked a lot of the buttons early on"). The notes could not establish this from the files, so it rests on the author's recollection.
+
 ### 9. Empty folders do not exist as far as git is concerned
 
 `Domain/` and `Boundary/` were created on disk, but git only stores files, so neither made it into the commit. Two reviewers (Rowan and Copilot) caught this on the PR: a fresh clone would show only `UI/`. It had been noticed during the work and not written down, which is how it slipped through. The fix chosen here was to describe the folders as planned and let them appear with their first source file in Episode 4. The common alternative is a `.gitkeep` placeholder in each.
