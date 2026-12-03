@@ -139,9 +139,14 @@ The steps, as suggested before the author connected the phone (the assistant wro
 4. Pick the iPhone as the run destination and press Run.
 5. If the first launch says "Untrusted Developer", trust the developer profile under Settings, General, VPN & Device Management. Whether that prompt appeared on a paid team was not known in advance.
 
-The author's confirmation covers the list as a whole. Which of the conditional steps actually happened (the Untrusted Developer prompt in particular) is not recorded yet.
+The author's confirmation covers the list as a whole, and the author later said the **Untrusted Developer** prompt did appear (step 5). Whether Developer Mode needed a restart and how long Xcode took to prepare the device are not recorded.
 
-Author's account still to add: anything unexpected on the way, and how it felt to see it run. The photo of the app on the phone also goes here.
+Photos taken by the author (kept for the essay, not committed, because the repo is public and one shows the room around the phone):
+- 6:38 PM: "Hello, world!" running on the phone. The status bar shows "Settings" as the back link, so the app was opened from the Settings app, which fits the trust step. That reading is an inference.
+- 6:41 PM: the home screen with "Another Look" and the grey grid placeholder icon, because the cable build predates the icon (PR #99).
+- 8:31 PM: the same home screen after the TestFlight install, with the blue ring and dot icon and a yellow dot beside the name. The yellow dot is probably iOS's marker for a TestFlight app, which was not checked.
+
+Author's account still to add: anything unexpected on the way, and how it felt to see it run.
 
 What the build shows, read from the built app and its provisioning profile on 2026-12-02:
 - It is a real device build: the `Debug-iphoneos` products folder, one architecture (arm64), signed with an Apple Development certificate.
