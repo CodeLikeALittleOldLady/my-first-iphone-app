@@ -150,7 +150,7 @@ Author's account, in the author's words:
 
 > It was amazing to see it run. I was dancing in my seat. This was a couple days of deep learning. Never once did I feel myself saying "I'm too stupid to do this." That's often a stage I enter (sometimes multiple times) as I'm learning something new. Even when I hit bumps in the road, I believed I could do it.
 
-Still to add, if the author wants: anything unexpected on the phone itself.
+The one unexpected thing on the phone: the TestFlight install replaced the app that had been installed from Xcode over the cable, and the author had expected the two to stay separate. The author knew because the icon changed in place, from the grey grid to the blue ring. The likely reason is that both builds share the bundle ID `net.sailawaystudios.photocleanup`, so iOS treats the second install as an update to the first. That is general iOS behaviour, not something tested here. Keeping both would need a second bundle ID, which has not been decided and touches the App ID.
 
 What the build shows, read from the built app and its provisioning profile on 2026-12-02:
 - It is a real device build: the `Debug-iphoneos` products folder, one architecture (arm64), signed with an Apple Development certificate.
@@ -238,7 +238,6 @@ Author's account: which route was used for each assistant, and anything that did
 ## Open threads
 
 - Optionally check the USPTO database (Class 9 and 42). The name conflict in hiccup 12 shows the earlier search missed something, so this is worth doing before the name is final.
-- Anything unexpected on the phone itself, if the author wants it in hiccup 11. The feeling and the photos are in.
 - The author's account of how Claude and Codex were set up in Xcode, and which route each uses (hiccup 15).
 - The icon is a placeholder, and the encryption answer is the author's declaration and should be revisited if the app ever talks to a server.
 - Why Xcode's archive dropped `ITSAppUsesNonExemptEncryption` once, and why it kept it the next time without a restart (hiccup 13). Check the archive's `Info.plist` before every upload until it is understood.
