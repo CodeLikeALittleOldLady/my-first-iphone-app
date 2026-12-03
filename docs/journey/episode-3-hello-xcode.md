@@ -189,6 +189,37 @@ How the warning cleared: the author unticked all three and cancelled, which Xcod
 
 Lesson for the essay: a default-ticked dialog is a question, not a to-do list. Each offer deserves a reason before it is accepted, and declining is a valid answer to record.
 
+
+### 15. How the coding assistants were set up in Xcode
+
+This is the setup that lets an assistant work inside Xcode: Lovelace (Claude) and Rowan (Codex or ChatGPT) are two of them. The steps below come from Apple's page, [Setting up coding intelligence](https://developer.apple.com/documentation/xcode/setting-up-coding-intelligence), read through Xcode's local documentation search on 2026-12-02. They are Apple's wording, not a record of what the author clicked.
+
+Author's account: which of these were used, in what order, and anything that did not match the page. To be filled in by the author.
+
+Where to start: **Xcode > Settings > Intelligence**. The page shows three areas there: **Agents**, **Model Context Protocol**, and **Chat**.
+
+Two different kinds of thing live there, and the difference matters:
+- **Agents** can take actions. When one is chosen in the coding assistant, it has access to Xcode's own capabilities, such as building and testing the app. To add one: click **Get** next to it under Agents, then **Install** in the dialog. To sign in, click the **More (...)** button in the Account row and follow the sheets and the browser window. Apple shows a "Claude Agent" settings screen with Model and Account rows as the example. Downloaded agents update automatically where possible.
+- **Chat** providers answer questions and propose code, and do not act on their own. Apple lists "Claude Sonnet & Opus" (click it under Chat, then **Sign In** in the Claude row) and "ChatGPT in Xcode" (click **Turn On** under Chat, then **Next** and **Turn On ChatGPT**; signing in with a free or paid account is optional). Other chat providers can be added if they support the Chat Completions API.
+
+Also on that page:
+- An agent that is not listed can be added if it supports the Agent Client Protocol (ACP): **Add an Agent** under Agents.
+- Whatever is turned on, the agent or model may read the project's files and other information when it answers. Apple points to "About Intelligence in Xcode & Privacy" in the same settings for details. This repo is public, but the assistants see the local working copy, including files that are git-ignored, so that is worth knowing.
+- To start a conversation, open the coding assistant with **Command-0**, then **New Conversation** and choose an agent or model.
+
+**Assistants outside Xcode.** A separate Apple page, [Giving external agents access to Xcode](https://developer.apple.com/documentation/xcode/giving-external-agents-access-to-xcode), covers an assistant running in Terminal that still uses Xcode's tools. Xcode exposes them through a bridge, `xcrun mcpbridge`. Apple's examples:
+
+```
+claude mcp add --transport stdio xcode -- xcrun mcpbridge
+codex mcp add xcode -- xcrun mcpbridge
+```
+
+`claude mcp list` or `codex mcp list` checks it, and the project must be open in Xcode first. This explains hiccup 4: the tools reach only the project the session is attached to.
+
+What this does not show: which of these routes the author used for Claude and for Codex, and whether Codex is installed as an Agent or as ChatGPT chat. The page text read for these notes names ChatGPT under Chat and Codex only in the Terminal example, so the Codex route needs the author's account.
+
+Lesson for the essay: "installing an AI assistant in Xcode" is at least four different things (an agent, a chat provider, an ACP agent, a Terminal agent), and they differ in what they are allowed to do.
+
 ---
 
 ## Decisions made
@@ -214,6 +245,7 @@ Lesson for the essay: a default-ticked dialog is a question, not a to-do list. E
 
 - Optionally check the USPTO database (Class 9 and 42). The name conflict in hiccup 12 shows the earlier search missed something, so this is worth doing before the name is final.
 - The author's account of the on-device steps and the photo of the app running (hiccup 11).
+- The author's account of how Claude and Codex were set up in Xcode, and which route each uses (hiccup 15).
 - The icon is a placeholder, and the encryption answer is the author's declaration and should be revisited if the app ever talks to a server.
 - Why Xcode's archive dropped `ITSAppUsesNonExemptEncryption` once, and why it kept it the next time without a restart (hiccup 13). Check the archive's `Info.plist` before every upload until it is understood.
 - The development profile expires on 2027-12-03. Remember it before then, and the separate 90-day clock for TestFlight builds (#36).
