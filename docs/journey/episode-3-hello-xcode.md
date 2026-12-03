@@ -17,7 +17,7 @@ Started 2026-11-30. Covers issues #8 (name and bundle ID), #9 (create the projec
 | #9 Display name set in project | Done: "Another Look" |
 | #9 iCloud key-value capability | Done: entitlement merged in PR #67. Permission only: nothing is stored or synced yet. Signing accepted it on the first device build (2026-12-02): the provisioning profile grants it and the signed app carries it (hiccup 11) |
 | #10 Run on device | Done 2026-12-02: the app ran on a real iPhone (iOS 27.2.1), signed with a development profile for the team. The author has a photo of it |
-| TestFlight upload | Three builds uploaded 2026-12-02. Build 3 carries the encryption declaration and, by the author's report, passed without a compliance warning (hiccup 13). Installed on the author's phone from TestFlight and it ran (the author's report). PR #99 (icon, encryption key, build 3) is open |
+| TestFlight upload | Three builds uploaded 2026-12-02. Build 3 carries the encryption declaration and, by the author's report, passed without a compliance warning (hiccup 13). Installed on the author's phone from TestFlight and it ran (the author's report). PR #99 (icon, encryption key, build 3) is merged into `dev` (merge commit `920e0b9`) |
 
 ---
 
