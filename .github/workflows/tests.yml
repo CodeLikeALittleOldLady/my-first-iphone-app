@@ -1,0 +1,158 @@
+# Runs the tests on a GitHub-hosted Mac and uploads coverage to Codecov (#68).
+#
+# This is the GitHub Actions route. The Xcode Cloud route already runs the same
+# tests and uploads through photocleanup/ci_scripts/ci_post_xcodebuild.sh (#69).
+# Both routes run for now so they can be compared. Each upload carries a Codecov
+# flag (github-actions here, xcode-cloud there), so the two reports for the same
+# commit can be told apart instead of being merged into one number.
+#
+# To match Xcode Cloud: the same scheme, the iPhone 16 simulator, the same
+# xcresultparser version and Codecov CLI version, Cobertura output, and paths made
+# repo-relative before the upload. A coverage failure never fails the job, as on
+# Xcode Cloud. A test failure does.
+
+name: Tests
+
+on:
+  pull_request:
+    branches: [dev]
+  push:
+    branches: [dev]
+
+# Read-only. The Codecov token is a repository secret, not a GitHub permission.
+permissions:
+  contents: read
+
+# A newer push to the same pull request or branch cancels the run in progress,
+# like Xcode Cloud's auto-cancel.
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Tool pins come from repository variables (Settings > Secrets and variables >
+  # Actions > Variables), so a version can change without a pull request.
+  # XCRESULTPARSER_VERSION and XCRESULTPARSER_SHA256 are a pair: change them
+  # together. A wrong hash fails the hash check, so a mistake stops the upload
+  # rather than running the wrong binary. The trade-off, chosen on purpose: a pin
+  # change is a settings edit, not a reviewed commit, and leaves no history here.
+  XCRESULTPARSER_VERSION: ${{ vars.XCRESULTPARSER_VERSION }}
+  XCRESULTPARSER_SHA256: ${{ vars.XCRESULTPARSER_SHA256 }}
+  # The Codecov CLI needs no hash: the Codecov action checks its GPG signature.
+  CODECOV_CLI_VERSION: ${{ vars.CODECOV_CLI_VERSION }}
+  # The image's default Xcode can lag behind (27.1 on the first run), and the
+  # project's deployment target is iOS 27.2, which Xcode 27.1 cannot build. So the
+  # Xcode version is chosen here, not left to the image.
+  XCODE_VERSION: "27.2"
+  # The simulator Xcode Cloud uploads from. It is created fresh for each run,
+  # on the newest iOS runtime the image has, rather than assumed to exist.
+  DEVICE_TYPE: "com.apple.CoreSimulator.SimDeviceType.iPhone-16"
+
+jobs:
+  test:
+    # The Xcode 27 image (macOS 27, Apple Silicon). The macos-26 label still has
+    # Xcode 26, which is older than the Xcode this project is built with.
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check the tool versions
+        # Each value is matched as a whole string with case, not with grep, which
+        # matches line by line and would let a value with a newline through (#94).
+        run: |
+          case "$XCRESULTPARSER_VERSION" in
+            *[!0-9.]*|""|.*|*.|*..*) echo "::error::Repository variable XCRESULTPARSER_VERSION must look like 3.0.0, and is '$XCRESULTPARSER_VERSION'."; exit 1 ;;
+          esac
+          case "$CODECOV_CLI_VERSION" in
+            v*) REST="${CODECOV_CLI_VERSION#v}" ;;
+            *) REST="" ;;
+          esac
+          case "$REST" in
+            *[!0-9.]*|""|.*|*.|*..*) echo "::error::Repository variable CODECOV_CLI_VERSION must look like v11.3.2, and is '$CODECOV_CLI_VERSION'."; exit 1 ;;
+          esac
+          case "$XCRESULTPARSER_SHA256" in
+            *[!0-9a-f]*|"") echo "::error::Repository variable XCRESULTPARSER_SHA256 must be 64 lowercase hex characters."; exit 1 ;;
+          esac
+          [ "${#XCRESULTPARSER_SHA256}" -eq 64 ] || { echo "::error::Repository variable XCRESULTPARSER_SHA256 must be 64 lowercase hex characters, and has ${#XCRESULTPARSER_SHA256}."; exit 1; }
+          echo "xcresultparser $XCRESULTPARSER_VERSION and Codecov CLI $CODECOV_CLI_VERSION, from repository variables."
+
+      - name: Show the toolchain and create the simulator
+        # Logged so a difference from Xcode Cloud can be read from the run.
+        run: |
+          sw_vers
+          XCODE_APP="/Applications/Xcode_$XCODE_VERSION.app"
+          if [ ! -d "$XCODE_APP" ]; then
+            echo "::error::Xcode $XCODE_VERSION is not on this image. Installed:"
+            ls -d /Applications/Xcode*.app
+            exit 1
+          fi
+          sudo xcode-select -s "$XCODE_APP"
+          xcodebuild -version
+          UDID="$(xcrun simctl create "CI iPhone 16" "$DEVICE_TYPE")"
+          xcrun simctl list devices | grep -F "$UDID"
+          echo "SIMULATOR_UDID=$UDID" >> "$GITHUB_ENV"
+
+      - name: Boot the simulator
+        # Boot it here and wait until it is ready, so the first UI test does not
+        # launch the app while a fresh simulator is still finishing its first
+        # boot. Without this, UITests.testExample timed out launching the app
+        # ("Timed out while launching application via Xcode") in one run of
+        # three, while later launches in the same run worked. That cause is a
+        # hypothesis. The boot time also shows up here as its own number.
+        run: |
+          xcrun simctl boot "$SIMULATOR_UDID"
+          time xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+
+      - name: Run the tests
+        working-directory: photocleanup
+        run: |
+          xcodebuild test \
+            -scheme photocleanup \
+            -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
+            -enableCodeCoverage YES \
+            -resultBundlePath "$RUNNER_TEMP/tests.xcresult"
+
+      - name: Convert coverage to Cobertura
+        id: coverage
+        # Best effort, like the Xcode Cloud script: a failure here is logged and
+        # the job stays green, because the tests already passed.
+        continue-on-error: true
+        run: |
+          set -eu
+          XCRP="$RUNNER_TEMP/xcresultparser"
+          curl --proto '=https' --proto-redir '=https' --tlsv1.2 \
+            --connect-timeout 15 --max-time 120 --retry 2 --retry-delay 2 \
+            -fsSL -o "$XCRP" \
+            "https://github.com/a7ex/xcresultparser/releases/download/$XCRESULTPARSER_VERSION/xcresultparser"
+          ACTUAL="$(shasum -a 256 "$XCRP")"
+          ACTUAL="${ACTUAL%% *}"
+          if [ "$ACTUAL" != "$XCRESULTPARSER_SHA256" ]; then
+            echo "xcresultparser $XCRESULTPARSER_VERSION does not match its pinned hash."
+            echo "  expected $XCRESULTPARSER_SHA256"
+            echo "  got      $ACTUAL"
+            exit 1
+          fi
+          chmod +x "$XCRP"
+          echo "xcresultparser reports version $("$XCRP" --version)."
+          "$XCRP" --output-format cobertura "$RUNNER_TEMP/tests.xcresult" > "$RUNNER_TEMP/coverage.xml"
+          # Make paths repo-relative, as the Xcode Cloud script does, so both
+          # routes upload the same paths. The prefix is matched literally.
+          PREFIX="$(printf '%s' "$GITHUB_WORKSPACE" | sed 's/[][\.*^$#]/\\&/g')"
+          sed "s#filename=\"$PREFIX/#filename=\"#g" "$RUNNER_TEMP/coverage.xml" > "$RUNNER_TEMP/coverage-relative.xml"
+          echo "Files in the report: $(grep -o 'filename="[^"]*"' "$RUNNER_TEMP/coverage-relative.xml" | sort -u | wc -l | tr -d ' ')"
+
+      - name: Upload coverage to Codecov
+        if: steps.coverage.outcome == 'success'
+        uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          version: ${{ env.CODECOV_CLI_VERSION }}
+          files: ${{ runner.temp }}/coverage-relative.xml
+          disable_search: true
+          flags: github-actions
+          verbose: true
+          fail_ci_if_error: false
