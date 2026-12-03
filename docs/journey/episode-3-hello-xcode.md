@@ -132,7 +132,16 @@ Before and after: before, the app had no permission to use the store, so a synce
 
 Before and after: before, the project had only been built for simulators or signed ad hoc, and Xcode listed 12 simulators and no device. After, Xcode listed the author's iPhone as an eligible run destination, and the app ran on it.
 
-Author's account: what had to be done on the phone (Developer Mode, trust prompts, anything unexpected), and how it felt to see it run. To be filled in by the author.
+The steps, as suggested before the author connected the phone (the assistant wrote them from memory, and said so, including that the exact Developer Mode wording might differ on iOS 27.2.1). The author reports they were "dead on":
+1. Connect the iPhone by USB, unlock it, and tap **Trust** on the "Trust This Computer" prompt. After the first pairing, wireless can work too.
+2. Turn on **Developer Mode**: Settings, Privacy & Security, Developer Mode. The switch appears only once Xcode has seen the device. It restarts the phone and asks for confirmation.
+3. Wait for Xcode to prepare the device. The first time it can take a few minutes, with a progress message.
+4. Pick the iPhone as the run destination and press Run.
+5. If the first launch says "Untrusted Developer", trust the developer profile under Settings, General, VPN & Device Management. Whether that prompt appeared on a paid team was not known in advance.
+
+The author's confirmation covers the list as a whole. Which of the conditional steps actually happened (the Untrusted Developer prompt in particular) is not recorded yet.
+
+Author's account still to add: anything unexpected on the way, and how it felt to see it run. The photo of the app on the phone also goes here.
 
 What the build shows, read from the built app and its provisioning profile on 2026-12-02:
 - It is a real device build: the `Debug-iphoneos` products folder, one architecture (arm64), signed with an Apple Development certificate.
