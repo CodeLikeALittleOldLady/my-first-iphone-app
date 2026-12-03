@@ -146,7 +146,11 @@ Photos taken by the author (kept for the essay, not committed, because the repo 
 - 6:41 PM: the home screen with "Another Look" and the grey grid placeholder icon, because the cable build predates the icon (PR #99).
 - 8:31 PM: the same home screen after the TestFlight install, with the blue ring and dot icon and a yellow dot beside the name. The yellow dot is probably iOS's marker for a TestFlight app, which was not checked.
 
-Author's account still to add: anything unexpected on the way, and how it felt to see it run.
+Author's account, in the author's words:
+
+> It was amazing to see it run. I was dancing in my seat. This was a couple days of deep learning. Never once did I feel myself saying "I'm too stupid to do this." That's often a stage I enter (sometimes multiple times) as I'm learning something new. Even when I hit bumps in the road, I believed I could do it.
+
+Still to add, if the author wants: anything unexpected on the phone itself.
 
 What the build shows, read from the built app and its provisioning profile on 2026-12-02:
 - It is a real device build: the `Debug-iphoneos` products folder, one architecture (arm64), signed with an Apple Development certificate.
@@ -234,7 +238,7 @@ Author's account: which route was used for each assistant, and anything that did
 ## Open threads
 
 - Optionally check the USPTO database (Class 9 and 42). The name conflict in hiccup 12 shows the earlier search missed something, so this is worth doing before the name is final.
-- The author's account of the on-device steps and the photo of the app running (hiccup 11).
+- Anything unexpected on the phone itself, if the author wants it in hiccup 11. The feeling and the photos are in.
 - The author's account of how Claude and Codex were set up in Xcode, and which route each uses (hiccup 15).
 - The icon is a placeholder, and the encryption answer is the author's declaration and should be revisited if the app ever talks to a server.
 - Why Xcode's archive dropped `ITSAppUsesNonExemptEncryption` once, and why it kept it the next time without a restart (hiccup 13). Check the archive's `Info.plist` before every upload until it is understood.
