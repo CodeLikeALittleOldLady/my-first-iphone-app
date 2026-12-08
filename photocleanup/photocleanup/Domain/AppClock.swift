@@ -13,9 +13,12 @@ nonisolated protocol AppClock {
 extension AppClock {
     /// Today as a month and day, in the clock's calendar and time zone.
     ///
-    /// STUB: always answers January 1, so the first test fails by assertion
-    /// and not by a build error.
+    /// The calendar decides which day an instant falls on, so one minute before
+    /// midnight can be two different days in two time zones.
     var today: MonthDay {
-        MonthDay(month: 1, day: 1)
+        MonthDay(
+            month: calendar.component(.month, from: now),
+            day: calendar.component(.day, from: now)
+        )
     }
 }
